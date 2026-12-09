@@ -39,9 +39,39 @@ export interface ComhwalBriefing {
   quick_tips: string[];
 }
 
+export interface GradeAnswerResult {
+  score: number;
+  is_pass: boolean;
+  summary: string;
+  deduction_points: string[];
+  improved_answer: string;
+}
+
+export interface CurriculumSection {
+  name: string;
+  weight: number;
+  keywords: string[];
+}
+
+export interface CurriculumSubject {
+  id: "excel" | "access";
+  name: string;
+  timeMinutes: number;
+  sections: CurriculumSection[];
+}
+
+export interface ComhwalCurriculum {
+  examName: string;
+  passingCriteria: string;
+  durationMinutes: number;
+  subjects: CurriculumSubject[];
+}
+
 export interface BackendHealth {
   status: string;
   backend: string;
+  version?: string;
+  routers?: string[];
   geminiConfigured: boolean;
   emailConfigured: boolean;
   emailProvider: string;

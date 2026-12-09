@@ -111,11 +111,21 @@ flowchart LR
 .
 ├── api/
 │   └── index.py                 # Vercel Python FastAPI Serverless 엔트리포인트
-├── backend/
-│   ├── services/
-│   │   ├── comhwal_service.py   # Gemini 채팅 & 컴활 1급 실기 문제/HTML 생성 서비스
-│   │   └── email_service.py     # Gmail SMTP / Resend 이메일 발송 & 수신자 가드
-│   └── main.py                  # Python FastAPI 라우터 (/api/health, /chat, /comhwal/*, /cron/*)
+├── backend/                       # Python FastAPI 백엔드 (모듈형 계층 구조)
+│   ├── __init__.py
+│   ├── main.py                    # FastAPI 앱 엔트리 및 라우터 마운트 (/api/health)
+│   ├── routers/
+│   │   ├── __init__.py
+│   │   ├── agent.py               # /api/agent/presets, /api/agent/simulate, /api/chat
+│   │   └── comhwal.py             # /api/comhwal/curriculum, /generate, /grade, /send, /cron
+│   ├── schemas/
+│   │   ├── __init__.py
+│   │   └── models.py              # Pydantic v2 요청/응답 스키마 전체
+│   └── services/
+│       ├── __init__.py
+│       ├── agent_service.py       # ReAct 프리셋 & Gemini 동적 플랜 생성 엔진
+│       ├── comhwal_service.py     # 컴활 1급 커리큘럼, 문제 생성, AI 채점, HTML 렌더링
+│       └── email_service.py       # Gmail SMTP / Resend 이메일 발송 & 수신자 가드
 ├── docs/                        # 프로젝트 기획 · 요구사항 · 기술 명세 문서
 │   ├── assets/
 │   │   ├── preview-hero.jpg     # README 프리뷰 이미지 (Hero)

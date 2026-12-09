@@ -11,11 +11,19 @@ import {
   FileSpreadsheet,
   Database,
   Server,
+  Award,
+  BookOpen,
 } from "lucide-react";
-import { BackendHealth, ComhwalBriefing } from "../types";
+import {
+  BackendHealth,
+  ComhwalBriefing,
+  ComhwalCurriculum,
+  GradeAnswerResult,
+} from "../types";
 
 export default function ComhwalMailer() {
   const [health, setHealth] = useState<BackendHealth | null>(null);
+  const [curriculum, setCurriculum] = useState<ComhwalCurriculum | null>(null);
   const [focusTopic, setFocusTopic] = useState("");
   const [briefing, setBriefing] = useState<ComhwalBriefing | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -27,6 +35,12 @@ export default function ComhwalMailer() {
     provider: string;
   } | null>(null);
 
+  // Interactive AI Grading state
+  const [gradeSubject, setGradeSubject] = useState<"excel" | "access">("excel");
+  const [userAnswer, setUserAnswer] = useState("");
+  const [isGrading, setIsGrading] = useState(false);
+  const [gradeResult, setGradeResult] = useState<GradeAnswerResult | null>(null);
+
   useEffect(() => {
     let active = true;
     fetch("./api/health")
@@ -34,9 +48,15 @@ export default function ComhwalMailer() {
       .then((data: BackendHealth | null) => {
         if (active && data) setHealth(data);
       })
-      .catch(() => {
-        // Ignore transient health polling failure
-      });
+      .catch(() => {});
+
+    fetch("./api/comhwal/curriculum")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: ComhwalCurriculum | null) => {
+        if (active && data) setCurriculum(data);
+      })
+      .catch(() => {});
+
     return () => {
       active = false;
     };
@@ -47,6 +67,7 @@ export default function ComhwalMailer() {
     setIsGenerating(true);
     setErrorMsg("");
     setSendResult(null);
+    setGradeResult(null);
 
     try {
       const response = await fetch("./api/comhwal/generate", {
@@ -109,6 +130,42 @@ export default function ComhwalMailer() {
     }
   };
 
+  const handleGradeAnswer = async () => {
+    if (!briefing || !userAnswer.trim() || isGrading) return;
+    setIsGrading(true);
+    setErrorMsg("");
+    setGradeResult(null);
+
+    const targetProblem =
+      gradeSubject === "excel" ? briefing.excel_problem : briefing.access_problem;
+
+    try {
+      const response = await fetch("./api/comhwal/grade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: gradeSubject,
+          problem_title: targetProblem.title,
+          problem_question: targetProblem.question,
+          reference_answer: targetProblem.formula_or_code,
+          user_answer: userAnswer.trim(),
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.detail || data.error || "답안 채점에 실패했습니다.");
+      }
+      setGradeResult(data as GradeAnswerResult);
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "답안 채점 중 오류가 발생했습니다."
+      );
+    } finally {
+      setIsGrading(false);
+    }
+  };
+
   const recipientLabel = health?.recipientEmail || "demo@example.com";
 
   return (
@@ -121,10 +178,10 @@ export default function ComhwalMailer() {
           Daily Automation Agent · Python FastAPI + Vercel Cron
         </h2>
         <h3 className="text-3xl sm:text-4xl font-bold font-sans text-white">
-          컴활 1급 실기 상시시험 매일 이메일 브리핑
+          컴활 1급 실기 상시시험 매일 이메일 브리핑 & AI 채점
         </h3>
         <p className="text-slate-400 max-w-2xl mx-auto mt-4 text-sm sm:text-base">
-          Python FastAPI 백엔드와 Vercel Cron(매일 오전 08:00 KST)이 최신 상시시험 핵심 유형(엑셀·액세스 실전 문제 및 풀이)을 생성해{" "}
+          Python FastAPI 백엔드(`backend/`)와 Vercel Cron(매일 오전 08:00 KST)이 최신 상시시험 실전 문제를 생성·채점하고{" "}
           <span className="text-sky-400 font-mono">{recipientLabel}</span> 으로 자동 발송합니다.
         </p>
       </div>
@@ -136,9 +193,9 @@ export default function ComhwalMailer() {
             <Server className="w-4 h-4" />
           </div>
           <div>
-            <p className="text-[10px] font-mono text-slate-500 uppercase">Backend Engine</p>
+            <p className="text-[10px] font-mono text-slate-500 uppercase">FastAPI Backend</p>
             <p className="text-xs font-semibold text-slate-200 mt-0.5">
-              FastAPI (`api/index.py`)
+              FastAPI v{health?.version || "2.0.0"} (`api/index.py`)
             </p>
           </div>
         </div>
@@ -178,6 +235,38 @@ export default function ComhwalMailer() {
         transition={{ duration: 0.5 }}
         className="max-w-5xl mx-auto rounded-2xl border border-slate-900 bg-slate-950/60 p-6 sm:p-8 shadow-2xl space-y-6"
       >
+        {/* Curriculum Quick Chips */}
+        {curriculum && (
+          <div className="p-4 rounded-xl border border-slate-900 bg-slate-950/80 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-mono text-indigo-400">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>{curriculum.examName} 출제영역 (FastAPI 카탈로그)</span>
+              </div>
+              <span className="text-[11px] font-mono text-slate-500">
+                {curriculum.passingCriteria}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {curriculum.subjects.flatMap((subj) =>
+                subj.sections.map((sec) => {
+                  const topicValue = `${subj.id === "excel" ? "엑셀" : "액세스"} ${sec.name} (${sec.keywords[0]})`;
+                  return (
+                    <button
+                      key={`${subj.id}-${sec.name}`}
+                      type="button"
+                      onClick={() => setFocusTopic(topicValue)}
+                      className="px-2.5 py-1 rounded-lg border border-slate-800 bg-slate-900/70 hover:border-sky-500/40 hover:text-sky-300 text-[11px] font-mono text-slate-400 transition-colors cursor-pointer"
+                    >
+                      {subj.id === "excel" ? "Excel" : "Access"} · {sec.name} ({sec.weight}%)
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Controls */}
         <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-end">
           <div className="flex-1">
@@ -185,7 +274,7 @@ export default function ComhwalMailer() {
               htmlFor="comhwal-focus-input"
               className="block text-xs font-mono text-slate-400 mb-2"
             >
-              집중 출제 테마 (선택 사항 · 비워두면 오늘의 상시 빈출 유형 자동 선정)
+              집중 출제 테마 (선택 사항 · 위 영역 클릭 또는 직접 입력)
             </label>
             <input
               id="comhwal-focus-input"
@@ -256,7 +345,7 @@ export default function ComhwalMailer() {
           </div>
         )}
 
-        {/* Briefing Preview */}
+        {/* Briefing Preview + Interactive AI Grader */}
         {briefing ? (
           <div className="space-y-5 pt-2">
             <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/80">
@@ -318,6 +407,103 @@ export default function ComhwalMailer() {
               </div>
             </div>
 
+            {/* Interactive Answer Grading Box */}
+            <div className="p-5 rounded-xl border border-indigo-500/20 bg-slate-950/90 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs font-mono text-indigo-400 font-bold">
+                  <Award className="w-4 h-4" />
+                  <span>실기 답안 AI 자동 채점 (`/api/comhwal/grade`)</span>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGradeSubject("excel");
+                      setGradeResult(null);
+                    }}
+                    className={`px-3 py-1 rounded-lg text-xs font-mono cursor-pointer transition-colors ${
+                      gradeSubject === "excel"
+                        ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                        : "bg-slate-900 text-slate-400 border border-slate-800"
+                    }`}
+                  >
+                    1과목 Excel 채점
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGradeSubject("access");
+                      setGradeResult(null);
+                    }}
+                    className={`px-3 py-1 rounded-lg text-xs font-mono cursor-pointer transition-colors ${
+                      gradeSubject === "access"
+                        ? "bg-purple-500/15 text-purple-300 border border-purple-500/30"
+                        : "bg-slate-900 text-slate-400 border border-slate-800"
+                    }`}
+                  >
+                    2과목 Access 채점
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3">
+                <textarea
+                  rows={2}
+                  value={userAnswer}
+                  onChange={(e) => setUserAnswer(e.target.value)}
+                  placeholder={
+                    gradeSubject === "excel"
+                      ? "작성한 엑셀 수식 또는 VBA 코드를 입력해 보세요 (예: =INDEX($B$2:$B$10, MATCH(...)))"
+                      : "작성한 액세스 SQL 또는 이벤트 프로시저를 입력해 보세요 (예: SELECT ... FROM ...)"
+                  }
+                  className="flex-1 bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500/50 placeholder:text-slate-600"
+                />
+                <button
+                  type="button"
+                  disabled={!userAnswer.trim() || isGrading}
+                  onClick={handleGradeAnswer}
+                  className="px-5 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-medium transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 shrink-0"
+                >
+                  {isGrading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Award className="w-4 h-4" />
+                  )}
+                  <span>{isGrading ? "채점 중..." : "AI 채점 받기"}</span>
+                </button>
+              </div>
+
+              {gradeResult && (
+                <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/60 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-white">
+                      예상 점수: <span className="text-sky-400 font-mono">{gradeResult.score}점</span> / 100점
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
+                        gradeResult.is_pass
+                          ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                          : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                      }`}
+                    >
+                      {gradeResult.is_pass ? "PASS (70점 이상)" : "보완 필요 (< 70점)"}
+                    </span>
+                  </div>
+                  <p className="text-slate-300 leading-relaxed">{gradeResult.summary}</p>
+                  {gradeResult.deduction_points.length > 0 && (
+                    <ul className="list-disc pl-5 text-amber-300/90 space-y-1">
+                      {gradeResult.deduction_points.map((pt, i) => (
+                        <li key={i}>{pt}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <pre className="p-2.5 rounded bg-slate-950 border border-slate-800 text-emerald-300 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap">
+                    {gradeResult.improved_answer}
+                  </pre>
+                </div>
+              )}
+            </div>
+
             {/* Quick Tips */}
             <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/70">
               <p className="text-xs font-mono text-amber-400 font-bold mb-2">
@@ -332,7 +518,7 @@ export default function ComhwalMailer() {
           </div>
         ) : (
           <div className="p-8 rounded-xl border border-dashed border-slate-800 text-center text-xs text-slate-500">
-            상단의 <strong>오늘의 상시 문제 생성</strong> 버튼을 눌러 오늘자 컴활 1급 실기(엑셀·액세스) 브리핑을 미리 확인하거나,{" "}
+            상단의 <strong>오늘의 상시 문제 생성</strong> 버튼을 눌러 오늘자 컴활 1급 실기(엑셀·액세스) 브리핑을 생성하거나,{" "}
             <strong>즉시 발송</strong>을 실행해 보세요.
           </div>
         )}

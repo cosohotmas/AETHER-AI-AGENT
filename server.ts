@@ -342,6 +342,8 @@ app.get("/api/health", (_req, res) => {
   res.json({
     status: "ok",
     backend: process.env.FASTAPI_URL ? "python-fastapi-proxy" : "node-preview-runtime",
+    version: "2.0.0",
+    routers: ["agent", "comhwal"],
     fastapiEntrypoint: "api/index.py -> backend/main.py",
     geminiConfigured: Boolean(ai),
     emailConfigured: emailStatus.configured,
@@ -350,6 +352,149 @@ app.get("/api/health", (_req, res) => {
     recipientEmail: getAllowedRecipient(),
     scheduleKst: "매일 오전 08:00 (UTC 23:00)",
   });
+});
+
+// Agent presets & dynamic ReAct simulation (mirrors backend/routers/agent.py)
+app.get("/api/agent/presets", (_req, res) => {
+  res.json({ presets: [] });
+});
+
+app.post("/api/agent/simulate", async (req, res) => {
+  const goal = typeof req.body?.goal === "string" ? req.body.goal.trim() : "";
+  if (!goal) {
+    return res.status(400).json({ detail: "목표(goal)를 입력해 주세요." });
+  }
+
+  if (ai) {
+    try {
+      const response = await ai.models.generateContent({
+        model: MODEL_NAME,
+        contents: `목표: ${goal}\n이 목표를 완수하는 6~8단계 ReAct 루프 단계(planning, thought, action, observation, reflection, done)를 JSON으로 생성하세요.`,
+        config: {
+          systemInstruction:
+            "당신은 Python FastAPI 기반 자율형 AI 에이전트 'Aether'의 ReAct 오케스트레이션 플래너입니다. 한국어로 단계별 실행 계획을 작성하세요. duration은 600~1300 정수입니다.",
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              steps: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING },
+                    phase: { type: Type.STRING },
+                    message: { type: Type.STRING },
+                    duration: { type: Type.INTEGER },
+                    details: { type: Type.STRING },
+                  },
+                  required: ["id", "phase", "message", "duration"],
+                },
+              },
+            },
+            required: ["steps"],
+          },
+        },
+      });
+      const parsed = JSON.parse((response.text ?? "{}").trim()) as { steps?: unknown[] };
+      if (Array.isArray(parsed.steps) && parsed.steps.length > 0) {
+        return res.json({ source: "gemini-planner", goal, steps: parsed.steps });
+      }
+    } catch {
+      // Fall through to deterministic steps
+    }
+  }
+
+  return res.json({
+    source: "deterministic-planner",
+    goal,
+    steps: [
+      { id: "d-1", phase: "planning", message: `에이전트 코어 초기화: '${goal}' 목표 접수`, duration: 800, details: "하위 작업 분할 및 도구 할당" },
+      { id: "d-2", phase: "thought", message: "필요한 컨텍스트 및 제약 조건 추론", duration: 900, details: `'${goal}' 달성 경로 탐색` },
+      { id: "d-3", phase: "action", message: `도구 실행: search_context('${goal}')`, duration: 1000, details: "컨텍스트 검색기 호출" },
+      { id: "d-4", phase: "observation", message: "연관 데이터 및 패턴 수집 완료", duration: 800, details: "구조화 응답 스키마 매핑" },
+      { id: "d-5", phase: "reflection", message: "보안 및 출력 정합성 자가 검증 완료", duration: 900, details: "요구사항 100% 충족 확인" },
+      { id: "d-6", phase: "done", message: "ReAct 오케스트레이션 완료", duration: 700, details: "최종 산출물 생성 완료" },
+    ],
+  });
+});
+
+// Comhwal Curriculum catalog (mirrors backend/routers/comhwal.py)
+app.get("/api/comhwal/curriculum", (_req, res) => {
+  res.json({
+    examName: "컴퓨터활용능력 1급 실기 (대한상공회의소 상시시험)",
+    passingCriteria: "1과목(스프레드시트) 70점 이상 AND 2과목(데이터베이스) 70점 이상 (각 100점 만점)",
+    durationMinutes: 90,
+    subjects: [
+      {
+        id: "excel",
+        name: "1과목 · 스프레드시트 실무 (Excel)",
+        timeMinutes: 45,
+        sections: [
+          { name: "기본작업", weight: 15, keywords: ["고급 필터", "조건부 서식", "외부 데이터"] },
+          { name: "계산작업", weight: 30, keywords: ["배열수식", "INDEX/MATCH", "SUMPRODUCT", "사용자 정의 함수(VBA)"] },
+          { name: "분석작업", weight: 20, keywords: ["피벗 테이블", "부분합", "데이터 표", "시나리오"] },
+          { name: "기타작업", weight: 35, keywords: ["차트", "매크로", "ADO/UserForm 프로시저"] },
+        ],
+      },
+      {
+        id: "access",
+        name: "2과목 · 데이터베이스 실무 (Access)",
+        timeMinutes: 45,
+        sections: [
+          { name: "DB 구축", weight: 30, keywords: ["유효성 검사 규칙", "입력 마스크", "조회 속성", "참조 무결성"] },
+          { name: "입력 및 수정", weight: 25, keywords: ["하위 폼", "DoCmd", "DLookup", "이벤트 프로시저"] },
+          { name: "조회 및 출력", weight: 20, keywords: ["보고서 그룹화", "누적 합계", "요약 옵션"] },
+          { name: "처리 기능", weight: 25, keywords: ["실행 쿼리(업데이트/삭제/추가)", "크로스탭", "매개변수 쿼리", "SQL"] },
+        ],
+      },
+    ],
+  });
+});
+
+// Grade user's Comhwal answer via Gemini
+app.post("/api/comhwal/grade", async (req, res) => {
+  if (!ai) {
+    return res.status(503).json({
+      detail: "GEMINI_API_KEY가 설정되지 않아 AI 답안 채점을 수행할 수 없습니다.",
+    });
+  }
+
+  const { subject, problem_title, problem_question, reference_answer, user_answer } = req.body || {};
+  if (!user_answer || typeof user_answer !== "string") {
+    return res.status(400).json({ detail: "수험생 답안을 입력해 주세요." });
+  }
+
+  try {
+    const subjectLabel = subject === "access" ? "2과목 데이터베이스(Access)" : "1과목 스프레드시트(Excel)";
+    const response = await ai.models.generateContent({
+      model: MODEL_NAME,
+      contents:
+        `[과목] ${subjectLabel}\n[문제 제목] ${problem_title}\n[문제 지문]\n${problem_question}\n\n` +
+        `[모범 답안]\n${reference_answer}\n\n[수험생 제출 답안]\n${user_answer}\n`,
+      config: {
+        systemInstruction:
+          "당신은 대한상공회의소 컴퓨터활용능력 1급 실기 채점위원입니다. 수험생 답안을 모범 답안과 비교하여 0~100점 점수와 합격 여부(70점 이상), 감점 요인, 개선 답안을 JSON으로 반환하세요.",
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            score: { type: Type.INTEGER },
+            is_pass: { type: Type.BOOLEAN },
+            summary: { type: Type.STRING },
+            deduction_points: { type: Type.ARRAY, items: { type: Type.STRING } },
+            improved_answer: { type: Type.STRING },
+          },
+          required: ["score", "is_pass", "summary", "deduction_points", "improved_answer"],
+        },
+      },
+    });
+    const parsed = JSON.parse((response.text ?? "{}").trim());
+    return res.json(parsed);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "채점 중 오류가 발생했습니다.";
+    return res.status(500).json({ detail: msg });
+  }
 });
 
 // API endpoint for Agent Chat

@@ -224,16 +224,35 @@ const presets: AgentTaskPreset[] = [
 ];
 
 export default function AgentSimulator() {
+  const [presetList, setPresetList] = useState<AgentTaskPreset[]>(presets);
   const [selectedPresetId, setSelectedPresetId] = useState("preset-react");
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentStepIndex, setCurrentStepIndex] = useState(-1);
   const [consoleLogs, setConsoleLogs] = useState<string[]>([]);
   const [customGoal, setCustomGoal] = useState("");
+  const [customStepsCache, setCustomStepsCache] = useState<AgentStep[]>([]);
   const [isCustom, setIsCustom] = useState(false);
   const [activeTab, setActiveTab] = useState<"loop" | "artifact">("loop");
   
   const logContainerRef = useRef<HTMLDivElement>(null);
-  const selectedPreset = presets.find(p => p.id === selectedPresetId) || presets[0];
+  const selectedPreset = presetList.find(p => p.id === selectedPresetId) || presetList[0];
+
+  useEffect(() => {
+    let active = true;
+    fetch("./api/agent/presets")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { presets?: AgentTaskPreset[] } | null) => {
+        if (active && data?.presets && data.presets.length > 0) {
+          setPresetList(data.presets);
+        }
+      })
+      .catch(() => {
+        // Keep bundled fallback presets if backend is unreachable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Auto scroll console logs
   useEffect(() => {
@@ -248,9 +267,35 @@ export default function AgentSimulator() {
     setIsPlaying(true);
     setActiveTab("loop");
     setCurrentStepIndex(0);
-    setConsoleLogs(["[AETHER CORE] 에이전트 인텔리전스 커널 부팅 완료...", "[SYSTEM] 워크스페이스 세션 수립 중..."]);
+    setConsoleLogs(["[AETHER CORE] 백엔드 오케스트레이터 연결 중...", "[SYSTEM] 워크스페이스 세션 수립 중..."]);
 
-    const stepsToRun = isCustom ? getCustomSteps(customGoal) : selectedPreset.steps;
+    let stepsToRun: AgentStep[] = selectedPreset.steps;
+    if (isCustom) {
+      try {
+        const res = await fetch("./api/agent/simulate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ goal: customGoal.trim() || "커스텀 분석 수행" }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { source?: string; steps?: AgentStep[] };
+          if (Array.isArray(data.steps) && data.steps.length > 0) {
+            stepsToRun = data.steps;
+            setCustomStepsCache(data.steps);
+            setConsoleLogs((prev) => [
+              ...prev,
+              `[BACKEND] 플랜 생성 엔진(${data.source || "fastapi"}) 응답 수신 완료.`,
+            ]);
+          } else {
+            stepsToRun = getCustomSteps(customGoal);
+          }
+        } else {
+          stepsToRun = getCustomSteps(customGoal);
+        }
+      } catch {
+        stepsToRun = getCustomSteps(customGoal);
+      }
+    }
 
     for (let i = 0; i < stepsToRun.length; i++) {
       setCurrentStepIndex(i);
@@ -349,7 +394,11 @@ export default function AgentSimulator() {
     ];
   };
 
-  const stepsToDisplay = isCustom ? getCustomSteps(customGoal) : selectedPreset.steps;
+  const stepsToDisplay = isCustom
+    ? customStepsCache.length > 0
+      ? customStepsCache
+      : getCustomSteps(customGoal)
+    : selectedPreset.steps;
   const currentStep = currentStepIndex >= 0 ? stepsToDisplay[currentStepIndex] : null;
 
   return (
@@ -376,7 +425,7 @@ export default function AgentSimulator() {
 
             {/* Selector Options */}
             <div className="space-y-3 mb-6">
-              {presets.map((preset) => (
+              {presetList.map((preset) => (
                 <button
                   key={preset.id}
                   disabled={isPlaying}

@@ -6,27 +6,45 @@ from typing import Any
 
 from google import genai
 from google.genai import types
-from pydantic import BaseModel, Field
+
+from backend.schemas.models import (
+    ComhwalBriefing,
+    GradeAnswerRequest,
+    GradeAnswerResponse,
+)
 
 KST = timezone(timedelta(hours=9))
 MODEL_NAME = "gemini-4-hydrogen"
 
-
-class ExamProblem(BaseModel):
-    category: str = Field(..., description="출제 영역 (예: 계산작업 - 배열수식)")
-    title: str = Field(..., description="문제 제목")
-    question: str = Field(..., description="실전형 문제 지문 및 조건")
-    formula_or_code: str = Field(..., description="모범 수식, SQL 또는 VBA 코드")
-    explanation: str = Field(..., description="핵심 풀이 및 자주 틀리는 감점 포인트")
-
-
-class ComhwalBriefing(BaseModel):
-    date: str
-    round_title: str
-    trend_focus: str
-    excel_problem: ExamProblem
-    access_problem: ExamProblem
-    quick_tips: list[str]
+COMHWAL_CURRICULUM: dict[str, Any] = {
+    "examName": "컴퓨터활용능력 1급 실기 (대한상공회의소 상시시험)",
+    "passingCriteria": "1과목(스프레드시트) 70점 이상 AND 2과목(데이터베이스) 70점 이상 (각 100점 만점)",
+    "durationMinutes": 90,
+    "subjects": [
+        {
+            "id": "excel",
+            "name": "1과목 · 스프레드시트 실무 (Excel)",
+            "timeMinutes": 45,
+            "sections": [
+                {"name": "기본작업", "weight": 15, "keywords": ["고급 필터", "조건부 서식", "외부 데이터"]},
+                {"name": "계산작업", "weight": 30, "keywords": ["배열수식", "INDEX/MATCH", "SUMPRODUCT", "사용자 정의 함수(VBA)"]},
+                {"name": "분석작업", "weight": 20, "keywords": ["피벗 테이블", "부분합", "데이터 표", "시나리오"]},
+                {"name": "기타작업", "weight": 35, "keywords": ["차트", "매크로", "ADO/UserForm 프로시저"]},
+            ],
+        },
+        {
+            "id": "access",
+            "name": "2과목 · 데이터베이스 실무 (Access)",
+            "timeMinutes": 45,
+            "sections": [
+                {"name": "DB 구축", "weight": 30, "keywords": ["유효성 검사 규칙", "입력 마스크", "조회 속성", "참조 무결성"]},
+                {"name": "입력 및 수정", "weight": 25, "keywords": ["하위 폼", "DoCmd", "DLookup", "이벤트 프로시저"]},
+                {"name": "조회 및 출력", "weight": 20, "keywords": ["보고서 그룹화", "누적 합계", "요약 옵션"]},
+                {"name": "처리 기능", "weight": 25, "keywords": ["실행 쿼리(업데이트/삭제/추가)", "크로스탭", "매개변수 쿼리", "SQL"]},
+            ],
+        },
+    ],
+}
 
 
 def _get_genai_client() -> genai.Client | None:
@@ -36,6 +54,10 @@ def _get_genai_client() -> genai.Client | None:
     return genai.Client(api_key=api_key)
 
 
+def get_comhwal_curriculum() -> dict[str, Any]:
+    return COMHWAL_CURRICULUM
+
+
 def generate_chat_reply(message: str, history: list[dict[str, str]] | None = None) -> dict[str, Any]:
     client = _get_genai_client()
     clean_message = message.lower().strip()
@@ -43,8 +65,8 @@ def generate_chat_reply(message: str, history: list[dict[str, str]] | None = Non
     if client is None:
         local_responses = {
             "hello": (
-                "안녕하세요! 저는 지능형 자율 작업 오케스트레이터 **Aether(에더)**입니다. "
-                "워크스페이스 내에서 작업을 계획하고, 도구를 실행하며, 자율적으로 문제를 해결할 수 있습니다. 무엇을 도와드릴까요?"
+                "안녕하세요! 저는 Python FastAPI 백엔드 기반 지능형 자율 작업 오케스트레이터 **Aether(에더)**입니다. "
+                "ReAct 루프 시뮬레이션과 컴활 1급 실기 일일 브리핑·채점 기능을 지원합니다. 무엇을 도와드릴까요?"
             ),
             "agent": (
                 "AI 에이전트(Agent)는 단순한 챗봇과 다릅니다. 사용자의 지시를 받으면 목표를 스스로 분석하여 "
@@ -53,13 +75,13 @@ def generate_chat_reply(message: str, history: list[dict[str, str]] | None = Non
             ),
             "features": (
                 "저는 다음과 같은 핵심 역량을 가지고 있습니다:\n\n"
-                "1. **ReAct 자율 루프**: 생각(Thought) - 행동(Action) - 관찰(Observation) 과정을 거쳐 복잡한 목표를 해결합니다.\n"
-                "2. **도구 연동**: 웹 검색, 코드 실행, 파일 시스템 제어, API 호출을 직접 수행합니다.\n"
-                "3. **장기 메모리**: 대화 맥락과 사용자 선호도를 기억하여 개인화된 어시스턴스를 제공합니다."
+                "1. **Python FastAPI ReAct 엔진**: `/api/agent/simulate`를 통해 목표 기반 추론 단계를 동적으로 생성합니다.\n"
+                "2. **컴활 1급 실기 자동화**: 매일 상시 기출 변형 문제를 생성하고 AI 답안 채점(`/api/comhwal/grade`) 및 이메일 발송을 수행합니다.\n"
+                "3. **실시간 대화 샌드박스**: Gemini 4 Hydrogen 모델과 연동된 대화를 제공합니다."
             ),
             "tech": (
-                "저는 백엔드에서 **Python FastAPI + Gemini 4 Hydrogen** 모델을 기반으로 오케스트레이션되고 있으며, "
-                "TypeScript, React 19, Tailwind CSS v4 기술 스택으로 구성되어 있습니다."
+                "백엔드는 **Python 3.11 + FastAPI + Pydantic v2** 아키텍처(`backend/routers/`, `backend/services/`, `backend/schemas/`)로 구성되어 있으며, "
+                "프론트엔드는 **React 19 + TypeScript + Tailwind CSS v4**, 자동 스케줄링은 **Vercel Cron Jobs**로 동작합니다."
             ),
         }
 
@@ -80,7 +102,7 @@ def generate_chat_reply(message: str, history: list[dict[str, str]] | None = Non
         return {"content": reply, "isMock": True}
 
     system_instruction = (
-        "You are Aether, a cutting-edge autonomous AI Agent designed for intelligent workspace orchestration. "
+        "You are Aether, a cutting-edge autonomous AI Agent powered by a Python FastAPI backend. "
         "You are professional, analytical, helpful, and speak in polite, elegant Korean (해요체/하십시오체). "
         "Explain key AI Agent concepts when asked: Planning, Tool usage, ReAct loops, and Memory. "
         "Always structure your answers beautifully using markdown (bullet points, bold text). Keep responses concise and highly actionable."
@@ -154,6 +176,47 @@ def generate_comhwal_briefing(focus_topic: str | None = None) -> ComhwalBriefing
     return ComhwalBriefing.model_validate(data)
 
 
+def grade_comhwal_answer(payload: GradeAnswerRequest) -> GradeAnswerResponse:
+    client = _get_genai_client()
+    if client is None:
+        raise RuntimeError(
+            "GEMINI_API_KEY가 설정되지 않아 AI 답안 채점을 수행할 수 없습니다. "
+            "환경변수(GEMINI_API_KEY)를 설정해 주세요."
+        )
+
+    subject_label = "1과목 스프레드시트(Excel)" if payload.subject == "excel" else "2과목 데이터베이스(Access)"
+    system_instruction = (
+        "당신은 대한상공회의소 컴퓨터활용능력 1급 실기 채점위원입니다. "
+        "수험생이 작성한 Excel 수식/VBA 또는 Access SQL/식/프로시저 답안을 모범 답안과 비교하여 엄격하게 채점하세요. "
+        "절대/상대 참조($), 괄호 짝, 함수 인수 순서, 문자열 따옴표(\"), 세미콜론/VBA 구문 오류 등 실기 감점 요인을 정확히 지적하고 "
+        "0~100점 점수와 합격 기준(70점 이상) 여부를 JSON으로 반환하세요."
+    )
+
+    prompt = (
+        f"[과목] {subject_label}\n"
+        f"[문제 제목] {payload.problem_title}\n"
+        f"[문제 지문]\n{payload.problem_question}\n\n"
+        f"[모범 답안]\n{payload.reference_answer}\n\n"
+        f"[수험생 제출 답안]\n{payload.user_answer}\n"
+    )
+
+    response = client.models.generate_content(
+        model=MODEL_NAME,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            response_mime_type="application/json",
+            response_schema=GradeAnswerResponse,
+        ),
+    )
+
+    raw_text = (response.text or "").strip()
+    if not raw_text:
+        raise RuntimeError("채점 결과를 생성하지 못했습니다.")
+
+    return GradeAnswerResponse.model_validate(json.loads(raw_text))
+
+
 def render_briefing_html(briefing: ComhwalBriefing) -> str:
     esc = html.escape
     tips_html = "".join(
@@ -171,7 +234,7 @@ def render_briefing_html(briefing: ComhwalBriefing) -> str:
     <p style="margin:0 0 20px 0;font-size:13px;color:#94a3b8;">발행일: {esc(briefing.date)} (KST)</p>
 
     <div style="background-color:#020617;border:1px solid #1e293b;border-radius:12px;padding:16px;margin-bottom:20px;">
-      <p style="margin:0 0 6px 0;font-size:12px;color:#818cf8;font-weight:700;">📌 최근 상시시험 핵심 트렌드</p>
+      <p style="margin:0 0 6px 0;font-size:12px;color:#818cf8;font-weight:700;">최근 상시시험 핵심 트렌드</p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:#e2e8f0;">{esc(briefing.trend_focus)}</p>
     </div>
 
@@ -192,7 +255,7 @@ def render_briefing_html(briefing: ComhwalBriefing) -> str:
     </div>
 
     <div style="background-color:#020617;border:1px solid #1e293b;border-radius:12px;padding:16px;">
-      <p style="margin:0 0 8px 0;font-size:12px;color:#fbbf24;font-weight:700;">⚡ 시험장 직전 체크리스트</p>
+      <p style="margin:0 0 8px 0;font-size:12px;color:#fbbf24;font-weight:700;">시험장 직전 체크리스트</p>
       <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;">{tips_html}</ul>
     </div>
   </div>
