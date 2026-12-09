@@ -88,7 +88,7 @@ flowchart LR
     User -->|POST /api/chat & /api/comhwal/*| FastAPI["🐍 Python FastAPI\n(api/index.py -> backend/main.py)"]
     Cron["⏰ Vercel Cron\n(매일 08:00 KST)"] -->|GET /api/cron/daily-comhwal\nBearer CRON_SECRET| FastAPI
     FastAPI -->|google-genai SDK| Gemini["✨ Gemini 4 Hydrogen"]
-    FastAPI -->|SMTP / Resend API| Mail["📧 Gmail / Resend\n(cosohotmas@gmail.com)"]
+    FastAPI -->|SMTP / Resend API| Mail["📧 Gmail / Resend\n(demo@example.com)"]
 ```
 
 ---
@@ -180,10 +180,10 @@ cp .env.example .env
 
 ```env
 GEMINI_API_KEY="your_gemini_api_key"
-RECIPIENT_EMAIL="cosohotmas@gmail.com"
+RECIPIENT_EMAIL="demo@example.com"
 
 # Gmail SMTP 사용 시 (Google 계정 2단계 인증 > 앱 비밀번호 발급)
-SMTP_USER="your_gmail@gmail.com"
+SMTP_USER="sender-demo@example.com"
 SMTP_APP_PASSWORD="your_16_char_app_password"
 
 # 또는 Resend API 사용 시
@@ -220,7 +220,7 @@ npm run dev
    - `vercel.json` 설정에 따라 정적 프론트엔드(`vite build` → `dist`)와 Python FastAPI(`/api/(.*)` → `/api/index.py`)가 함께 배포됩니다.
 3. **환경변수 등록 (`Settings → Environment Variables`)**
    - `GEMINI_API_KEY`: Google Gemini API 키
-   - `RECIPIENT_EMAIL`: `cosohotmas@gmail.com`
+   - `RECIPIENT_EMAIL`: `demo@example.com` *(실제 운영 시 수신 받을 이메일 주소로 변경)*
    - `SMTP_USER` & `SMTP_APP_PASSWORD` (Google 앱 비밀번호) **또는** `RESEND_API_KEY`
    - `CRON_SECRET`: Vercel Cron 인증용 랜덤 시크릿 문자열 (Vercel이 자동으로 `Authorization: Bearer <CRON_SECRET>` 헤더를 포함해 호출)
 4. **Cron 동작 확인**

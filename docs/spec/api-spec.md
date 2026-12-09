@@ -47,13 +47,13 @@
     },
     "quick_tips": ["..."]
   },
-  "recipientEmail": "cosohotmas@gmail.com"
+  "recipientEmail": "demo@example.com"
 }
 ```
 
 ### 2.2 `POST /api/comhwal/send`
 - `briefing` 객체를 함께 전달하면 재사용하고, 생략하면 새로 생성한 뒤 이메일 발송합니다.
-- **오픈 릴레이 방지 정책**: `RECIPIENT_EMAIL`(기본 `cosohotmas@gmail.com`) 외 다른 주소로 발송 시도 시 `403 Forbidden`을 반환합니다.
+- **오픈 릴레이 방지 정책**: `RECIPIENT_EMAIL`(데모 기본 `demo@example.com`) 외 다른 주소로 발송 시도 시 `403 Forbidden`을 반환하며, 데모 기본값 상태에서는 실제 메일을 발송하지 않고 `503` 안내를 반환합니다.
 - **발송 제공자 우선순위**:
   1. `RESEND_API_KEY` 설정 시 Resend REST API 사용
   2. `SMTP_USER` + `SMTP_APP_PASSWORD` 설정 시 Gmail SMTP(`smtp.gmail.com:465`) 사용

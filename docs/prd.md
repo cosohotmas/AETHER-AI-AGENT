@@ -55,7 +55,7 @@
 ### FR-05. 컴활 1급 실기 매일 이메일 브리핑 (`ComhwalMailer.tsx` + `backend/main.py`)
 - **FR-05.1 (FastAPI 백엔드 & Vercel Cron)**: Python FastAPI 기반 `/api/comhwal/generate`, `/api/comhwal/send`, `/api/cron/daily-comhwal` 엔드포인트를 제공하고, Vercel Cron(`0 23 * * *` UTC = 매일 오전 08:00 KST)으로 자동 실행한다.
 - **FR-05.2 (실전 문제 세트 생성)**: 1과목(Excel) 1문제 + 2과목(Access) 1문제 + 감점 포인트 해설 + 시험장 체크리스트 3종을 구조화 JSON으로 생성한다.
-- **FR-05.3 (이메일 발송 및 보안 가드)**: Gmail SMTP 또는 Resend API로 HTML/텍스트 메일을 발송하며, `RECIPIENT_EMAIL`(기본 `cosohotmas@gmail.com`) 외 임의 주소 발송을 차단한다.
+- **FR-05.3 (이메일 발송 및 보안 가드)**: Gmail SMTP 또는 Resend API로 HTML/텍스트 메일을 발송하며, `RECIPIENT_EMAIL`(데모 기본 `demo@example.com`) 외 임의 주소 발송을 차단한다.
 
 ---
 

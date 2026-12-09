@@ -64,8 +64,8 @@ export default function ChatSandbox() {
     setErrorText("");
 
     try {
-      // Fetch response from server-side Express API proxy
-      const response = await fetch("/api/chat", {
+      // Fetch response from server-side API proxy
+      const response = await fetch("./api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json"

@@ -29,7 +29,7 @@ export default function ComhwalMailer() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/health")
+    fetch("./api/health")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: BackendHealth | null) => {
         if (active && data) setHealth(data);
@@ -49,7 +49,7 @@ export default function ComhwalMailer() {
     setSendResult(null);
 
     try {
-      const response = await fetch("/api/comhwal/generate", {
+      const response = await fetch("./api/comhwal/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ focus_topic: focusTopic.trim() || null }),
@@ -77,11 +77,11 @@ export default function ComhwalMailer() {
     setSendResult(null);
 
     try {
-      const response = await fetch("/api/comhwal/send", {
+      const response = await fetch("./api/comhwal/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          recipient: health?.recipientEmail || "cosohotmas@gmail.com",
+          recipient: health?.recipientEmail || "demo@example.com",
           focus_topic: focusTopic.trim() || null,
           briefing: briefing || null,
         }),
@@ -109,7 +109,7 @@ export default function ComhwalMailer() {
     }
   };
 
-  const recipientLabel = health?.recipientEmail || "cosohotmas@gmail.com";
+  const recipientLabel = health?.recipientEmail || "demo@example.com";
 
   return (
     <section

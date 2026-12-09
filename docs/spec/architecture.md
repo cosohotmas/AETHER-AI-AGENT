@@ -57,6 +57,6 @@ PLANNING ──► THOUGHT ──► ACTION ──► OBSERVATION ──► REFL
 ## 3. 보안 설계 원칙
 
 1. **서버사이드 시크릿 격리**: `GEMINI_API_KEY`, `SMTP_APP_PASSWORD`, `RESEND_API_KEY`, `CRON_SECRET`은 서버 환경변수로만 관리하며 클라이언트 번들에 절대 노출하지 않습니다.
-2. **오픈 릴레이 차단**: 메일 발송 엔드포인트는 `RECIPIENT_EMAIL`(기본 `cosohotmas@gmail.com`) 외 임의 주소 발송을 `403`으로 차단합니다.
+2. **오픈 릴레이 차단**: 메일 발송 엔드포인트는 `RECIPIENT_EMAIL`(데모 기본 `demo@example.com`) 외 임의 주소 발송을 `403`으로 차단하며, 데모 주소 상태에서는 실제 외부 발송을 차단합니다.
 3. **Cron 인증**: `CRON_SECRET` 검증 시 타이밍 공격을 방지하는 `hmac.compare_digest` / `crypto.timingSafeEqual`을 사용합니다.
 4. **HTML 인젝션 방지**: 이메일 HTML 생성 시 모든 동적 텍스트에 `html.escape`를 적용하고, 웹 UI에서는 `dangerouslySetInnerHTML` 없이 React JSX로 직접 렌더링합니다.

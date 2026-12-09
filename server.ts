@@ -11,7 +11,7 @@ dotenv.config();
 const app = express();
 const PORT = 3000;
 const MODEL_NAME = "gemini-4-hydrogen";
-const DEFAULT_RECIPIENT = "cosohotmas@gmail.com";
+const DEFAULT_DEMO_RECIPIENT = "demo@example.com";
 const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 app.use(express.json());
@@ -60,7 +60,7 @@ function getAllowedRecipient(): string {
   if (configured && EMAIL_REGEX.test(configured)) {
     return configured;
   }
-  return DEFAULT_RECIPIENT;
+  return DEFAULT_DEMO_RECIPIENT;
 }
 
 function getEmailProviderStatus(): { configured: boolean; provider: string } {
@@ -247,6 +247,14 @@ async function sendEmailMessage(params: {
   if (!EMAIL_REGEX.test(target)) {
     const err = new Error("유효한 이메일 주소 형식이 아닙니다.") as Error & { statusCode?: number };
     err.statusCode = 400;
+    throw err;
+  }
+
+  if (allowedRecipient.toLowerCase() === DEFAULT_DEMO_RECIPIENT) {
+    const err = new Error(
+      "현재 데모 수신자(demo@example.com) 상태입니다. 실제 발송을 위해 환경변수 RECIPIENT_EMAIL에 수신 이메일을 설정해 주세요."
+    ) as Error & { statusCode?: number };
+    err.statusCode = 503;
     throw err;
   }
 

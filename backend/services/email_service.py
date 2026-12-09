@@ -9,14 +9,14 @@ from email.mime.text import MIMEText
 from typing import Literal
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-DEFAULT_RECIPIENT = "cosohotmas@gmail.com"
+DEFAULT_DEMO_RECIPIENT = "demo@example.com"
 
 
 def get_allowed_recipient() -> str:
     configured = os.getenv("RECIPIENT_EMAIL", "").strip()
     if configured and EMAIL_REGEX.match(configured):
         return configured
-    return DEFAULT_RECIPIENT
+    return DEFAULT_DEMO_RECIPIENT
 
 
 def get_email_provider_status() -> dict[str, str | bool]:
@@ -42,6 +42,11 @@ def send_email_message(
 
     if not EMAIL_REGEX.match(target):
         raise ValueError("유효한 이메일 주소 형식이 아닙니다.")
+
+    if allowed_recipient.lower() == DEFAULT_DEMO_RECIPIENT:
+        raise RuntimeError(
+            "현재 데모 수신자(demo@example.com) 상태입니다. 실제 발송을 위해 환경변수 RECIPIENT_EMAIL에 수신 이메일을 설정해 주세요."
+        )
 
     # Prevent public endpoint abuse as an open email relay
     if target.lower() != allowed_recipient.lower():
