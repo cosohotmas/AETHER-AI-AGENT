@@ -1,0 +1,530 @@
+import crypto from "crypto";
+import express from "express";
+import path from "path";
+import { createServer as createViteServer } from "vite";
+import { GoogleGenAI, Type } from "@google/genai";
+import nodemailer from "nodemailer";
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const app = express();
+const PORT = 3000;
+const MODEL_NAME = "gemini-4-hydrogen";
+const DEFAULT_RECIPIENT = "cosohotmas@gmail.com";
+const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+app.use(express.json());
+
+// Initialize Gemini AI securely server-side if key is present
+const apiKey = process.env.GEMINI_API_KEY?.trim();
+let ai: GoogleGenAI | null = null;
+
+if (apiKey && apiKey !== "MY_GEMINI_API_KEY") {
+  try {
+    ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    });
+    console.log("Gemini AI client successfully initialized on the server.");
+  } catch (err) {
+    console.error("Failed to initialize Gemini AI client:", err);
+  }
+} else {
+  console.log("No GEMINI_API_KEY found, running in local simulated mode for chat.");
+}
+
+interface ExamProblem {
+  category: string;
+  title: string;
+  question: string;
+  formula_or_code: string;
+  explanation: string;
+}
+
+interface ComhwalBriefing {
+  date: string;
+  round_title: string;
+  trend_focus: string;
+  excel_problem: ExamProblem;
+  access_problem: ExamProblem;
+  quick_tips: string[];
+}
+
+function getAllowedRecipient(): string {
+  const configured = process.env.RECIPIENT_EMAIL?.trim() || "";
+  if (configured && EMAIL_REGEX.test(configured)) {
+    return configured;
+  }
+  return DEFAULT_RECIPIENT;
+}
+
+function getEmailProviderStatus(): { configured: boolean; provider: string } {
+  const resendKey = process.env.RESEND_API_KEY?.trim() || "";
+  const smtpUser = process.env.SMTP_USER?.trim() || "";
+  const smtpPass = process.env.SMTP_APP_PASSWORD?.trim() || "";
+
+  if (resendKey && resendKey !== "MY_RESEND_API_KEY") {
+    return { configured: true, provider: "resend" };
+  }
+  if (smtpUser && smtpPass && smtpPass !== "MY_SMTP_APP_PASSWORD") {
+    return { configured: true, provider: "smtp" };
+  }
+  return { configured: false, provider: "none" };
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getKstDateInfo(): { dateStr: string; weekdayKo: string } {
+  const now = new Date();
+  const kstMs = now.getTime() + 9 * 60 * 60 * 1000;
+  const kstDate = new Date(kstMs);
+  const dateStr = kstDate.toISOString().slice(0, 10);
+  const days = ["일", "월", "화", "수", "목", "금", "토"];
+  const weekdayKo = days[kstDate.getUTCDay()];
+  return { dateStr, weekdayKo };
+}
+
+async function generateComhwalBriefing(focusTopic?: string): Promise<ComhwalBriefing> {
+  if (!ai) {
+    throw new Error(
+      "GEMINI_API_KEY가 설정되지 않아 컴활 1급 실기 문제를 생성할 수 없습니다. Settings > Secrets 또는 환경변수에 GEMINI_API_KEY를 설정해 주세요."
+    );
+  }
+
+  const { dateStr, weekdayKo } = getKstDateInfo();
+  const topicHint =
+    focusTopic && focusTopic.trim()
+      ? `오늘의 집중 테마는 '${focusTopic.trim()}' 입니다.`
+      : "최근 대한상공회의소 컴퓨터활용능력 1급 실기 상시시험 고빈도 출제 유형을 균형 있게 선정하세요.";
+
+  const systemInstruction =
+    "당신은 대한민국 대한상공회의소 '컴퓨터활용능력 1급 실기(상시시험)' 전문 강사입니다. " +
+    "수험생이 매일 아침 이메일로 받아보고 바로 실전 감각을 익힐 수 있도록 정확하고 실무적인 한국어 시험 브리핑을 작성하세요. " +
+    "1과목(엑셀: 배열수식, INDEX/MATCH, SUMPRODUCT, 사용자 정의 함수 VBA, 피벗테이블, ADO/UserForm 프로시저 등) 1문제와 " +
+    "2과목(액세스: 실행 쿼리, 크로스탭/매개변수 쿼리, DLookup/DoCmd 이벤트 프로시저, 보고서 그룹화/요약 등) 1문제를 반드시 포함하세요. " +
+    "수식/SQL/VBA 코드는 실제 시험에서 채점 기준에 맞게 정확히 작성하고, 감점 주의 포인트를 구체적으로 짚어주세요.";
+
+  const prompt =
+    `날짜: ${dateStr} (${weekdayKo}요일)\n` +
+    `${topicHint}\n` +
+    "오늘자 컴활 1급 실기 상시 시험 대비 데일리 문제 세트를 JSON 스키마에 맞춰 생성해 주세요.";
+
+  const problemSchema = {
+    type: Type.OBJECT,
+    properties: {
+      category: { type: Type.STRING },
+      title: { type: Type.STRING },
+      question: { type: Type.STRING },
+      formula_or_code: { type: Type.STRING },
+      explanation: { type: Type.STRING },
+    },
+    required: ["category", "title", "question", "formula_or_code", "explanation"],
+  };
+
+  const response = await ai.models.generateContent({
+    model: MODEL_NAME,
+    contents: prompt,
+    config: {
+      systemInstruction,
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          date: { type: Type.STRING },
+          round_title: { type: Type.STRING },
+          trend_focus: { type: Type.STRING },
+          excel_problem: problemSchema,
+          access_problem: problemSchema,
+          quick_tips: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+        },
+        required: [
+          "date",
+          "round_title",
+          "trend_focus",
+          "excel_problem",
+          "access_problem",
+          "quick_tips",
+        ],
+      },
+    },
+  });
+
+  const rawText = (response.text ?? "").trim();
+  if (!rawText) {
+    throw new Error("Gemini API로부터 유효한 응답을 받지 못했습니다.");
+  }
+
+  const parsed = JSON.parse(rawText) as ComhwalBriefing;
+  parsed.date = dateStr;
+  return parsed;
+}
+
+function renderBriefingHtml(briefing: ComhwalBriefing): string {
+  const tipsHtml = briefing.quick_tips
+    .map((tip) => `<li style="margin-bottom:6px;color:#cbd5e1;">${escapeHtml(tip)}</li>`)
+    .join("");
+
+  return `<!DOCTYPE html>
+<html lang="ko">
+<head><meta charset="UTF-8"><title>${escapeHtml(briefing.round_title)}</title></head>
+<body style="margin:0;padding:24px;background-color:#020617;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <div style="max-width:680px;margin:0 auto;background-color:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:28px;">
+    <p style="margin:0 0 8px 0;font-size:12px;color:#38bdf8;font-weight:700;letter-spacing:0.08em;">DAILY COMHWAL LV.1 PRACTICAL BRIEFING</p>
+    <h1 style="margin:0 0 12px 0;font-size:22px;color:#ffffff;">${escapeHtml(briefing.round_title)}</h1>
+    <p style="margin:0 0 20px 0;font-size:13px;color:#94a3b8;">발행일: ${escapeHtml(briefing.date)} (KST)</p>
+
+    <div style="background-color:#020617;border:1px solid #1e293b;border-radius:12px;padding:16px;margin-bottom:20px;">
+      <p style="margin:0 0 6px 0;font-size:12px;color:#818cf8;font-weight:700;">최근 상시시험 핵심 트렌드</p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:#e2e8f0;">${escapeHtml(briefing.trend_focus)}</p>
+    </div>
+
+    <div style="background-color:#020617;border:1px solid #1e293b;border-radius:12px;padding:18px;margin-bottom:18px;">
+      <p style="margin:0 0 6px 0;font-size:12px;color:#34d399;font-weight:700;">1과목 · 스프레드시트 (Excel) | ${escapeHtml(briefing.excel_problem.category)}</p>
+      <h2 style="margin:0 0 10px 0;font-size:16px;color:#ffffff;">${escapeHtml(briefing.excel_problem.title)}</h2>
+      <p style="margin:0 0 12px 0;font-size:14px;line-height:1.6;color:#cbd5e1;white-space:pre-line;">${escapeHtml(briefing.excel_problem.question)}</p>
+      <pre style="margin:0 0 12px 0;padding:12px;background-color:#0f172a;border:1px solid #334155;border-radius:8px;color:#38bdf8;font-size:13px;overflow-x:auto;white-space:pre-wrap;">${escapeHtml(briefing.excel_problem.formula_or_code)}</pre>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#94a3b8;"><strong style="color:#f8fafc;">해설 & 감점 포인트:</strong> ${escapeHtml(briefing.excel_problem.explanation)}</p>
+    </div>
+
+    <div style="background-color:#020617;border:1px solid #1e293b;border-radius:12px;padding:18px;margin-bottom:18px;">
+      <p style="margin:0 0 6px 0;font-size:12px;color:#c084fc;font-weight:700;">2과목 · 데이터베이스 (Access) | ${escapeHtml(briefing.access_problem.category)}</p>
+      <h2 style="margin:0 0 10px 0;font-size:16px;color:#ffffff;">${escapeHtml(briefing.access_problem.title)}</h2>
+      <p style="margin:0 0 12px 0;font-size:14px;line-height:1.6;color:#cbd5e1;white-space:pre-line;">${escapeHtml(briefing.access_problem.question)}</p>
+      <pre style="margin:0 0 12px 0;padding:12px;background-color:#0f172a;border:1px solid #334155;border-radius:8px;color:#c084fc;font-size:13px;overflow-x:auto;white-space:pre-wrap;">${escapeHtml(briefing.access_problem.formula_or_code)}</pre>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#94a3b8;"><strong style="color:#f8fafc;">해설 & 감점 포인트:</strong> ${escapeHtml(briefing.access_problem.explanation)}</p>
+    </div>
+
+    <div style="background-color:#020617;border:1px solid #1e293b;border-radius:12px;padding:16px;">
+      <p style="margin:0 0 8px 0;font-size:12px;color:#fbbf24;font-weight:700;">시험장 직전 체크리스트</p>
+      <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;">${tipsHtml}</ul>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+function renderBriefingText(briefing: ComhwalBriefing): string {
+  const tipsText = briefing.quick_tips.map((tip) => `- ${tip}`).join("\n");
+  return (
+    `[${briefing.round_title}] (${briefing.date})\n\n` +
+    `■ 최근 상시시험 핵심 트렌드\n${briefing.trend_focus}\n\n` +
+    `■ 1과목 Excel (${briefing.excel_problem.category}): ${briefing.excel_problem.title}\n` +
+    `${briefing.excel_problem.question}\n` +
+    `[정답 수식/코드]\n${briefing.excel_problem.formula_or_code}\n` +
+    `[해설] ${briefing.excel_problem.explanation}\n\n` +
+    `■ 2과목 Access (${briefing.access_problem.category}): ${briefing.access_problem.title}\n` +
+    `${briefing.access_problem.question}\n` +
+    `[정답 SQL/코드]\n${briefing.access_problem.formula_or_code}\n` +
+    `[해설] ${briefing.access_problem.explanation}\n\n` +
+    `■ 체크리스트\n${tipsText}\n`
+  );
+}
+
+async function sendEmailMessage(params: {
+  subject: string;
+  htmlBody: string;
+  textBody: string;
+  recipient?: string;
+}): Promise<{ provider: string; recipient: string; message_id: string }> {
+  const allowedRecipient = getAllowedRecipient();
+  const target = (params.recipient || allowedRecipient).trim();
+
+  if (!EMAIL_REGEX.test(target)) {
+    const err = new Error("유효한 이메일 주소 형식이 아닙니다.") as Error & { statusCode?: number };
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (target.toLowerCase() !== allowedRecipient.toLowerCase()) {
+    const err = new Error(
+      `보안 정책상 등록된 수신자(${allowedRecipient})에게만 발송할 수 있습니다.`
+    ) as Error & { statusCode?: number };
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const resendKey = process.env.RESEND_API_KEY?.trim() || "";
+  if (resendKey && resendKey !== "MY_RESEND_API_KEY") {
+    const fromAddr =
+      process.env.RESEND_FROM_EMAIL?.trim() || "Aether Daily <onboarding@resend.dev>";
+    const resp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromAddr,
+        to: [target],
+        subject: params.subject,
+        html: params.htmlBody,
+        text: params.textBody,
+      }),
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(`Resend API 오류 (${resp.status}): ${errText}`);
+    }
+
+    const data = (await resp.json()) as { id?: string };
+    return {
+      provider: "resend",
+      recipient: target,
+      message_id: data.id || "sent",
+    };
+  }
+
+  const smtpUser = process.env.SMTP_USER?.trim() || "";
+  const smtpPass = process.env.SMTP_APP_PASSWORD?.trim() || "";
+  if (smtpUser && smtpPass && smtpPass !== "MY_SMTP_APP_PASSWORD") {
+    const smtpHost = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
+    const smtpPort = Number(process.env.SMTP_PORT || "465");
+
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      auth: {
+        user: smtpUser,
+        pass: smtpPass,
+      },
+    });
+
+    const info = await transporter.sendMail({
+      from: smtpUser,
+      to: target,
+      subject: params.subject,
+      text: params.textBody,
+      html: params.htmlBody,
+    });
+
+    return {
+      provider: "smtp",
+      recipient: target,
+      message_id: info.messageId || "smtp-ok",
+    };
+  }
+
+  const configErr = new Error(
+    "이메일 발송 설정이 완료되지 않았습니다. 환경변수에 Gmail SMTP(SMTP_USER, SMTP_APP_PASSWORD) 또는 RESEND_API_KEY를 등록해 주세요."
+  ) as Error & { statusCode?: number };
+  configErr.statusCode = 503;
+  throw configErr;
+}
+
+// Health check endpoint
+app.get("/api/health", (_req, res) => {
+  const emailStatus = getEmailProviderStatus();
+  res.json({
+    status: "ok",
+    backend: process.env.FASTAPI_URL ? "python-fastapi-proxy" : "node-preview-runtime",
+    fastapiEntrypoint: "api/index.py -> backend/main.py",
+    geminiConfigured: Boolean(ai),
+    emailConfigured: emailStatus.configured,
+    emailProvider: emailStatus.provider,
+    cronSecretConfigured: Boolean(process.env.CRON_SECRET?.trim()),
+    recipientEmail: getAllowedRecipient(),
+    scheduleKst: "매일 오전 08:00 (UTC 23:00)",
+  });
+});
+
+// API endpoint for Agent Chat
+app.post("/api/chat", async (req, res) => {
+  const { message, history } = req.body || {};
+
+  if (!message || typeof message !== "string") {
+    return res.status(400).json({ error: "Message is required" });
+  }
+
+  const localSimulatedResponses: Record<string, string> = {
+    hello:
+      "안녕하세요! 저는 지능형 자율 작업 오케스트레이터 **Aether(에더)**입니다. 워크스페이스 내에서 작업을 계획하고, 도구를 실행하며, 자율적으로 문제를 해결할 수 있습니다. 무엇을 도와드릴까요?",
+    agent:
+      "AI 에이전트(Agent)는 단순한 챗봇과 다릅니다. 사용자의 지시를 받으면 목표를 스스로 분석하여 **계획(Planning)**을 수립하고, 필요한 **도구(Tools)**를 사용하며, 결과를 스스로 검증하여 피드백하는 **반성(Self-Reflection) 루프**를 자율적으로 수행합니다.",
+    features:
+      "저는 다음과 같은 핵심 역량을 가지고 있습니다:\n\n1. **ReAct 자율 루프**: 생각(Thought) - 행동(Action) - 관찰(Observation) 과정을 거쳐 복잡한 목표를 해결합니다.\n2. **도구 연동**: 웹 검색, 코드 실행, 파일 시스템 제어, API 호출을 직접 수행합니다.\n3. **장기 메모리**: 대화 맥락과 사용자 선호도를 기억하여 개인화된 어시스턴스를 제공합니다.",
+    tech:
+      "저는 백엔드에서 **Python FastAPI + Gemini 4 Hydrogen** 모델을 기반으로 오케스트레이션되고 있으며, TypeScript, React 19, Tailwind CSS v4 기술 스택으로 구성되어 있습니다.",
+  };
+
+  const cleanMessage = message.toLowerCase().trim();
+
+  try {
+    if (ai) {
+      const systemInstruction =
+        "You are Aether, a cutting-edge autonomous AI Agent designed for intelligent workspace orchestration. " +
+        "You are professional, analytical, helpful, and speak in polite, elegant Korean (해요체/하십시오체). " +
+        "Explain key AI Agent concepts when asked: Planning, Tool usage, ReAct loops, and Memory. " +
+        "Always structure your answers beautifully using markdown (bullet points, bold text). Keep responses concise and highly actionable.";
+
+      const formattedHistory = (Array.isArray(history) ? history : [])
+        .slice(-6)
+        .map((msg: { role?: string; content?: string }) => {
+          return `${msg.role === "user" ? "User" : "Aether"}: ${msg.content || ""}`;
+        })
+        .join("\n");
+
+      const prompt = `${formattedHistory}\nUser: ${message}\nAether:`;
+
+      const response = await ai.models.generateContent({
+        model: MODEL_NAME,
+        contents: prompt,
+        config: {
+          systemInstruction,
+        },
+      });
+
+      const responseText = response.text || "답변을 생성하지 못했습니다. 다시 시도해 주세요.";
+      return res.json({ content: responseText, isMock: false });
+    }
+
+    let reply = "";
+    if (cleanMessage.includes("안녕") || cleanMessage.includes("반갑") || cleanMessage.includes("hello")) {
+      reply = localSimulatedResponses.hello;
+    } else if (cleanMessage.includes("에이전트") || cleanMessage.includes("agent") || cleanMessage.includes("차이")) {
+      reply = localSimulatedResponses.agent;
+    } else if (cleanMessage.includes("기능") || cleanMessage.includes("역량") || cleanMessage.includes("할 수")) {
+      reply = localSimulatedResponses.features;
+    } else if (cleanMessage.includes("기술") || cleanMessage.includes("스택") || cleanMessage.includes("만들")) {
+      reply = localSimulatedResponses.tech;
+    } else {
+      reply = `**[데모 모드 알림]** 현재 GEMINI_API_KEY가 비어 있어 오프라인 대화 모드로 작동 중입니다. 에이전트 아키텍처를 소개하는 화면들을 자유롭게 체험해 보세요!\n\n**입력하신 질문**: "${message}"\n\n*팁: "안녕", "에이전트", "기능", "기술 스택"을 질문해 보세요!*`;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return res.json({ content: reply, isMock: true });
+  } catch (error: unknown) {
+    console.error("Error calling Gemini API:", error);
+    const details = error instanceof Error ? error.message : "Unknown error";
+    return res.status(500).json({
+      error: "Gemini API 호출 중 오류가 발생했습니다.",
+      details,
+    });
+  }
+});
+
+// Generate daily Comhwal Level 1 practical exam briefing
+app.post("/api/comhwal/generate", async (req, res) => {
+  try {
+    const focusTopic =
+      typeof req.body?.focus_topic === "string" ? req.body.focus_topic : undefined;
+    const briefing = await generateComhwalBriefing(focusTopic);
+    return res.json({
+      briefing,
+      recipientEmail: getAllowedRecipient(),
+    });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "문제 생성 중 오류가 발생했습니다.";
+    const statusCode = msg.includes("GEMINI_API_KEY") ? 503 : 500;
+    return res.status(statusCode).json({ detail: msg });
+  }
+});
+
+// Send Comhwal Level 1 briefing email immediately
+app.post("/api/comhwal/send", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const briefing: ComhwalBriefing =
+      body.briefing && body.briefing.excel_problem && body.briefing.access_problem
+        ? (body.briefing as ComhwalBriefing)
+        : await generateComhwalBriefing(
+            typeof body.focus_topic === "string" ? body.focus_topic : undefined
+          );
+
+    const subject = `[컴활 1급 실기 데일리] ${briefing.round_title}`;
+    const result = await sendEmailMessage({
+      subject,
+      htmlBody: renderBriefingHtml(briefing),
+      textBody: renderBriefingText(briefing),
+      recipient: typeof body.recipient === "string" ? body.recipient : undefined,
+    });
+
+    return res.json({
+      sent: true,
+      subject,
+      briefing,
+      ...result,
+    });
+  } catch (error: unknown) {
+    const err = error as Error & { statusCode?: number };
+    const statusCode =
+      err.statusCode || (err.message.includes("GEMINI_API_KEY") ? 503 : 500);
+    return res.status(statusCode).json({ detail: err.message });
+  }
+});
+
+// Daily Cron endpoint (mirrors Python FastAPI /api/cron/daily-comhwal)
+app.get("/api/cron/daily-comhwal", async (req, res) => {
+  const cronSecret = process.env.CRON_SECRET?.trim() || "";
+  if (cronSecret) {
+    const authHeader = req.headers.authorization || "";
+    const expected = `Bearer ${cronSecret}`;
+    const a = Buffer.from(authHeader);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return res.status(401).json({ detail: "Unauthorized cron invocation" });
+    }
+  }
+
+  try {
+    const briefing = await generateComhwalBriefing();
+    const subject = `[컴활 1급 실기 데일리] ${briefing.round_title}`;
+    const result = await sendEmailMessage({
+      subject,
+      htmlBody: renderBriefingHtml(briefing),
+      textBody: renderBriefingText(briefing),
+    });
+    return res.json({
+      ok: true,
+      date: briefing.date,
+      subject,
+      ...result,
+    });
+  } catch (error: unknown) {
+    const err = error as Error & { statusCode?: number };
+    const statusCode =
+      err.statusCode || (err.message.includes("GEMINI_API_KEY") ? 503 : 500);
+    return res.status(statusCode).json({ detail: err.message });
+  }
+});
+
+// Configure Vite or Static Asset delivery
+async function startServer() {
+  if (process.env.NODE_ENV !== "production") {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: "spa",
+    });
+    app.use(vite.middlewares);
+    console.log("Vite development middleware mounted.");
+  } else {
+    const distPath = path.join(process.cwd(), "dist");
+    app.use(express.static(distPath));
+    app.get("*", (_req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
+    });
+    console.log("Static assets serving enabled for /dist.");
+  }
+
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer();

@@ -1,0 +1,6 @@
+{
+  "name": "AI Agent Showcase",
+  "description": "An interactive, visually stunning showcase and ReAct loop simulator for Aether, an advanced autonomous AI workspace agent.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
