@@ -150,6 +150,7 @@ flowchart LR
 │   ├── main.tsx                 # React 엔트리포인트
 │   └── types.ts                 # 공유 TypeScript 인터페이스
 ├── .env.example                 # 환경변수 템플릿
+├── AGENTS.md                    # 개인정보 금지 · 보안 · 배포 에이전트 규칙
 ├── index.html                   # HTML 엔트리 및 SEO/OG 메타데이터
 ├── metadata.json                # 앱 메타데이터 및 서버사이드 Gemini 권한 선언
 ├── package.json                 # 프론트엔드 의존성 및 프리뷰 서버 스크립트

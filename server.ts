@@ -63,6 +63,19 @@ function getAllowedRecipient(): string {
   return DEFAULT_DEMO_RECIPIENT;
 }
 
+function maskEmail(email: string): string {
+  const clean = email.trim();
+  if (!clean || clean.toLowerCase() === DEFAULT_DEMO_RECIPIENT) {
+    return DEFAULT_DEMO_RECIPIENT;
+  }
+  const atIndex = clean.indexOf("@");
+  if (atIndex === -1) return "***";
+  const local = clean.slice(0, atIndex);
+  const domain = clean.slice(atIndex + 1);
+  const visible = local.length > 2 ? local.slice(0, 2) : local.slice(0, 1);
+  return `${visible}***@${domain}`;
+}
+
 function getEmailProviderStatus(): { configured: boolean; provider: string } {
   const resendKey = process.env.RESEND_API_KEY?.trim() || "";
   const smtpUser = process.env.SMTP_USER?.trim() || "";
@@ -260,7 +273,7 @@ async function sendEmailMessage(params: {
 
   if (target.toLowerCase() !== allowedRecipient.toLowerCase()) {
     const err = new Error(
-      `보안 정책상 등록된 수신자(${allowedRecipient})에게만 발송할 수 있습니다.`
+      "보안 정책상 서버 환경변수에 등록된 수신자에게만 발송할 수 있습니다."
     ) as Error & { statusCode?: number };
     err.statusCode = 403;
     throw err;
@@ -293,7 +306,7 @@ async function sendEmailMessage(params: {
     const data = (await resp.json()) as { id?: string };
     return {
       provider: "resend",
-      recipient: target,
+      recipient: maskEmail(target),
       message_id: data.id || "sent",
     };
   }
@@ -324,7 +337,7 @@ async function sendEmailMessage(params: {
 
     return {
       provider: "smtp",
-      recipient: target,
+      recipient: maskEmail(target),
       message_id: info.messageId || "smtp-ok",
     };
   }
@@ -349,7 +362,7 @@ app.get("/api/health", (_req, res) => {
     emailConfigured: emailStatus.configured,
     emailProvider: emailStatus.provider,
     cronSecretConfigured: Boolean(process.env.CRON_SECRET?.trim()),
-    recipientEmail: getAllowedRecipient(),
+    recipientEmail: maskEmail(getAllowedRecipient()),
     scheduleKst: "매일 오전 08:00 (UTC 23:00)",
   });
 });
@@ -580,7 +593,7 @@ app.post("/api/comhwal/generate", async (req, res) => {
     const briefing = await generateComhwalBriefing(focusTopic);
     return res.json({
       briefing,
-      recipientEmail: getAllowedRecipient(),
+      recipientEmail: maskEmail(getAllowedRecipient()),
     });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "문제 생성 중 오류가 발생했습니다.";

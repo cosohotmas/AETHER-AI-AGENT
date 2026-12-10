@@ -16,7 +16,11 @@ from backend.services.comhwal_service import (
     render_briefing_html,
     render_briefing_text,
 )
-from backend.services.email_service import get_allowed_recipient, send_email_message
+from backend.services.email_service import (
+    get_allowed_recipient,
+    mask_email,
+    send_email_message,
+)
 
 router = APIRouter(prefix="/api", tags=["comhwal"])
 
@@ -33,7 +37,7 @@ def generate_comhwal_endpoint(payload: GenerateComhwalRequest | None = None) -> 
         briefing = generate_comhwal_briefing(topic)
         return {
             "briefing": briefing.model_dump(),
-            "recipientEmail": get_allowed_recipient(),
+            "recipientEmail": mask_email(get_allowed_recipient()),
         }
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

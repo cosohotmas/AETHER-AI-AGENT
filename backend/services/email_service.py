@@ -6,7 +6,6 @@ import urllib.error
 import urllib.request
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from typing import Literal
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 DEFAULT_DEMO_RECIPIENT = "demo@example.com"
@@ -17,6 +16,17 @@ def get_allowed_recipient() -> str:
     if configured and EMAIL_REGEX.match(configured):
         return configured
     return DEFAULT_DEMO_RECIPIENT
+
+
+def mask_email(email: str) -> str:
+    clean = email.strip()
+    if not clean or clean.lower() == DEFAULT_DEMO_RECIPIENT:
+        return DEFAULT_DEMO_RECIPIENT
+    if "@" not in clean:
+        return "***"
+    local, domain = clean.split("@", 1)
+    visible = local[:2] if len(local) > 2 else local[:1]
+    return f"{visible}***@{domain}"
 
 
 def get_email_provider_status() -> dict[str, str | bool]:
@@ -51,7 +61,7 @@ def send_email_message(
     # Prevent public endpoint abuse as an open email relay
     if target.lower() != allowed_recipient.lower():
         raise PermissionError(
-            f"보안 정책상 등록된 수신자({allowed_recipient})에게만 발송할 수 있습니다."
+            "보안 정책상 서버 환경변수에 등록된 수신자에게만 발송할 수 있습니다."
         )
 
     resend_key = os.getenv("RESEND_API_KEY", "").strip()
@@ -81,7 +91,7 @@ def send_email_message(
                 resp_data = json.loads(resp.read().decode("utf-8"))
                 return {
                     "provider": "resend",
-                    "recipient": target,
+                    "recipient": mask_email(target),
                     "message_id": str(resp_data.get("id", "sent")),
                 }
         except urllib.error.HTTPError as err:
@@ -113,7 +123,7 @@ def send_email_message(
 
         return {
             "provider": "smtp",
-            "recipient": target,
+            "recipient": mask_email(target),
             "message_id": "smtp-ok",
         }
 

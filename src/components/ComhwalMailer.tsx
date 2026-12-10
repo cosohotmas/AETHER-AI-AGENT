@@ -102,7 +102,6 @@ export default function ComhwalMailer() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          recipient: health?.recipientEmail || "demo@example.com",
           focus_topic: focusTopic.trim() || null,
           briefing: briefing || null,
         }),
@@ -166,7 +165,10 @@ export default function ComhwalMailer() {
     }
   };
 
-  const recipientLabel = health?.recipientEmail || "demo@example.com";
+  const recipientLabel =
+    health?.recipientEmail && health.recipientEmail !== "demo@example.com"
+      ? `등록된 수신자 (${health.recipientEmail})`
+      : "등록된 수신 이메일 (Demo)";
 
   return (
     <section

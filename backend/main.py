@@ -7,7 +7,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.routers.agent import router as agent_router
 from backend.routers.comhwal import router as comhwal_router
-from backend.services.email_service import get_allowed_recipient, get_email_provider_status
+from backend.services.email_service import (
+    get_allowed_recipient,
+    get_email_provider_status,
+    mask_email,
+)
 
 load_dotenv()
 
@@ -52,6 +56,6 @@ def health_check() -> dict[str, Any]:
         "emailConfigured": email_status["configured"],
         "emailProvider": email_status["provider"],
         "cronSecretConfigured": cron_configured,
-        "recipientEmail": get_allowed_recipient(),
+        "recipientEmail": mask_email(get_allowed_recipient()),
         "scheduleKst": "매일 오전 08:00 (UTC 23:00)",
     }
