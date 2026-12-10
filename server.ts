@@ -356,7 +356,7 @@ app.get("/api/health", (_req, res) => {
     status: "ok",
     backend: process.env.FASTAPI_URL ? "python-fastapi-proxy" : "node-preview-runtime",
     version: "2.0.0",
-    routers: ["agent", "comhwal"],
+    routers: ["agent", "comhwal", "shopping"],
     fastapiEntrypoint: "api/index.py -> backend/main.py",
     geminiConfigured: Boolean(ai),
     emailConfigured: emailStatus.configured,
@@ -667,6 +667,255 @@ app.get("/api/cron/daily-comhwal", async (req, res) => {
     const statusCode =
       err.statusCode || (err.message.includes("GEMINI_API_KEY") ? 503 : 500);
     return res.status(statusCode).json({ detail: err.message });
+  }
+});
+
+function sanitizeExternalUrl(rawUrl: unknown): string {
+  if (typeof rawUrl !== "string") return "";
+  const candidate = rawUrl.trim();
+  if (!candidate) return "";
+  try {
+    const parsed = new URL(candidate);
+    if ((parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.host) {
+      return parsed.toString();
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+function extractJsonObject(rawText: string): Record<string, unknown> | null {
+  let text = rawText.trim();
+  if (!text) return null;
+
+  const fenceMatch = text.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
+  if (fenceMatch && fenceMatch[1]) {
+    text = fenceMatch[1].trim();
+  } else if (!text.startsWith("{")) {
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      text = text.slice(start, end + 1);
+    }
+  }
+
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function normalizePriceKrw(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+    return Math.round(value);
+  }
+  if (typeof value === "string") {
+    const digits = value.replace(/[^\d]/g, "");
+    if (digits) {
+      const n = Number(digits);
+      return Number.isFinite(n) ? n : null;
+    }
+  }
+  return null;
+}
+
+// Pickle-style AI shopping price comparison endpoint (mirrors backend/routers/shopping.py)
+app.post("/api/shopping/compare", async (req, res) => {
+  if (!ai) {
+    return res.status(503).json({
+      detail:
+        "GEMINI_API_KEY가 설정되지 않아 실시간 상품 가격 비교를 수행할 수 없습니다. Settings > Secrets 또는 환경변수에 GEMINI_API_KEY를 설정해 주세요.",
+    });
+  }
+
+  const body = (req.body || {}) as {
+    query?: unknown;
+    budget_krw?: unknown;
+    condition?: unknown;
+    history?: unknown;
+  };
+
+  const query = typeof body.query === "string" ? body.query.trim() : "";
+  if (!query || query.length > 500) {
+    return res.status(400).json({ detail: "비교할 상품명이나 질문을 1~500자 이내로 입력해 주세요." });
+  }
+
+  const budgetKrw =
+    typeof body.budget_krw === "number" && Number.isFinite(body.budget_krw) && body.budget_krw >= 0
+      ? Math.round(body.budget_krw)
+      : null;
+  const condition =
+    typeof body.condition === "string" ? body.condition.trim().slice(0, 120) : "";
+
+  const historyList = Array.isArray(body.history)
+    ? body.history
+        .slice(-6)
+        .filter(
+          (item): item is { role: string; content: string } =>
+            Boolean(item) &&
+            typeof item === "object" &&
+            typeof (item as { role?: unknown }).role === "string" &&
+            typeof (item as { content?: unknown }).content === "string"
+        )
+    : [];
+
+  try {
+    const systemInstruction =
+      "당신은 한국 온라인 쇼핑 최저가·가성비 비교 전문 AI 쇼핑 어시스턴트 '피클(Pickle) 스타일 어드바이저'입니다. " +
+      "반드시 Google Search 도구를 사용해 최신 실제 한국 쇼핑몰(쿠팡, 네이버쇼핑, 11번가, G마켓, 옥션, SSG, 브랜드 공식몰 등) 및 " +
+      "글로벌 공식 판매처 가격과 혜택 정보를 검색한 뒤 객관적으로 비교해 주세요.\n\n" +
+      "규칙:\n" +
+      "1. 검색으로 확인되지 않은 가격이나 허위 URL을 절대 지어내지 마세요.\n" +
+      "2. 출력은 반드시 아래 스키마의 순수 JSON 객체 하나만 반환하세요(마크다운 코드블록 없이 JSON 우선).\n" +
+      "3. 후속 질문이 단순 설명 요청이라도 JSON 스키마의 summary에 친절한 한국어 답변을 넣고 offers는 관련 항목이 있을 때만 채우세요.\n" +
+      "JSON 형식:\n" +
+      "{\n" +
+      '  "product_name": "비교 상품 대표명",\n' +
+      '  "summary": "친절하고 핵심을 짚어주는 2~3문장 추천 요약 (존댓말)",\n' +
+      '  "price_range": "예: 279,000원 ~ 329,000원",\n' +
+      '  "best_pick": { "mall_name": "추천 쇼핑몰명", "reason": "최저가·무료배송·카드할인 등 핵심 이유" },\n' +
+      '  "offers": [\n' +
+      "    {\n" +
+      '      "mall_name": "쇼핑몰명",\n' +
+      '      "product_title": "정확한 상품명 및 용량/옵션",\n' +
+      '      "price_krw": 279000,\n' +
+      '      "price_text": "279,000원",\n' +
+      '      "shipping_info": "로켓와우 무료배송 / 배송비 3,000원 등",\n' +
+      '      "benefits": "카드할인, 포인트 적립 등 확인된 혜택",\n' +
+      '      "note": "주의사항 또는 옵션 특징 한 줄",\n' +
+      '      "is_best": true,\n' +
+      '      "url": "검색으로 확인된 https:// 상품/검색 링크 (없으면 빈 문자열)"\n' +
+      "    }\n" +
+      "  ],\n" +
+      '  "buying_tips": ["구매 전 체크 팁 1", "팁 2"]\n' +
+      "}";
+
+    const historyLines = historyList.map(
+      (item) => `${item.role === "user" ? "사용자" : "어시스턴트"}: ${item.content.slice(0, 1500)}`
+    );
+    const constraints: string[] = [];
+    if (budgetKrw !== null && budgetKrw > 0) {
+      constraints.push(`희망 예산 상한: ${budgetKrw.toLocaleString("ko-KR")}원 이하`);
+    }
+    if (condition) {
+      constraints.push(`우선 조건: ${condition}`);
+    }
+
+    const promptParts: string[] = [];
+    if (historyLines.length > 0) {
+      promptParts.push(`[이전 대화 맥락]\n${historyLines.join("\n")}`);
+    }
+    promptParts.push(`[현재 요청]\n${query}`);
+    if (constraints.length > 0) {
+      promptParts.push(`[사용자 필터 조건]\n${constraints.join(" / ")}`);
+    }
+    promptParts.push(
+      "Google Search로 최신 가격·배송·혜택을 조회하고 최대 5개 판매처 비교 JSON을 생성하세요."
+    );
+
+    const response = await ai.models.generateContent({
+      model: MODEL_NAME,
+      contents: promptParts.join("\n\n"),
+      config: {
+        systemInstruction,
+        tools: [{ googleSearch: {} }],
+      },
+    });
+
+    const rawText = (response.text ?? "").trim();
+    if (!rawText) {
+      return res.status(502).json({
+        detail: "Gemini 검색 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      });
+    }
+
+    const seenUrls = new Set<string>();
+    const sources: Array<{ title: string; url: string }> = [];
+    const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
+    if (Array.isArray(chunks)) {
+      for (const chunk of chunks) {
+        const safeUrl = sanitizeExternalUrl(chunk?.web?.uri);
+        if (!safeUrl || seenUrls.has(safeUrl)) continue;
+        seenUrls.add(safeUrl);
+        const title = (chunk?.web?.title || safeUrl).trim().slice(0, 120);
+        sources.push({ title, url: safeUrl });
+        if (sources.length >= 8) break;
+      }
+    }
+
+    const parsed = extractJsonObject(rawText);
+    if (!parsed) {
+      return res.json({
+        product_name: "",
+        summary: rawText,
+        price_range: "",
+        best_pick: null,
+        offers: [],
+        buying_tips: [],
+        sources,
+      });
+    }
+
+    const rawOffers = Array.isArray(parsed.offers) ? parsed.offers : [];
+    const offers = rawOffers
+      .slice(0, 6)
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+      .map((item) => {
+        const mallName = String(item.mall_name || "").trim();
+        const productTitle = String(item.product_title || "").trim();
+        const priceText = String(item.price_text || "").trim();
+        const priceKrw = normalizePriceKrw(item.price_krw ?? priceText);
+        return {
+          mall_name: mallName,
+          product_title: productTitle || mallName,
+          price_krw: priceKrw,
+          price_text: priceText || (priceKrw ? `${priceKrw.toLocaleString("ko-KR")}원` : "가격 확인 필요"),
+          shipping_info: String(item.shipping_info || "배송 정보 확인").trim(),
+          benefits: String(item.benefits || "").trim(),
+          note: String(item.note || "").trim(),
+          is_best: Boolean(item.is_best),
+          url: sanitizeExternalUrl(item.url),
+        };
+      })
+      .filter((o) => Boolean(o.mall_name) && Boolean(o.product_title || o.price_text));
+
+    const rawBest =
+      parsed.best_pick && typeof parsed.best_pick === "object"
+        ? (parsed.best_pick as Record<string, unknown>)
+        : null;
+    const bestPick =
+      rawBest && rawBest.mall_name
+        ? {
+            mall_name: String(rawBest.mall_name).trim(),
+            reason: String(rawBest.reason || "").trim(),
+          }
+        : null;
+
+    const buyingTips = Array.isArray(parsed.buying_tips)
+      ? parsed.buying_tips
+          .map((tip) => String(tip || "").trim())
+          .filter(Boolean)
+          .slice(0, 5)
+      : [];
+
+    return res.json({
+      product_name: String(parsed.product_name || "").trim(),
+      summary: String(parsed.summary || rawText).trim(),
+      price_range: String(parsed.price_range || "").trim(),
+      best_pick: bestPick,
+      offers,
+      buying_tips: buyingTips,
+      sources,
+    });
+  } catch (error: unknown) {
+    const msg =
+      error instanceof Error ? error.message : "상품 가격 비교 중 오류가 발생했습니다.";
+    return res.status(500).json({ detail: msg });
   }
 });
 

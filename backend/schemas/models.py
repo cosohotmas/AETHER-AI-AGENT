@@ -73,3 +73,48 @@ class GradeAnswerResponse(BaseModel):
     summary: str
     deduction_points: list[str]
     improved_answer: str
+
+
+class ShoppingHistoryItem(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=2000)
+
+
+class PriceCompareRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=500)
+    budget_krw: int | None = Field(default=None, ge=0, le=100_000_000)
+    condition: str | None = Field(default=None, max_length=120)
+    history: list[ShoppingHistoryItem] = Field(default_factory=list)
+
+
+class ProductOffer(BaseModel):
+    mall_name: str
+    product_title: str
+    price_krw: int | None = None
+    price_text: str
+    shipping_info: str = ""
+    benefits: str = ""
+    note: str = ""
+    is_best: bool = False
+    url: str = ""
+
+
+class BestPickInfo(BaseModel):
+    mall_name: str
+    reason: str
+
+
+class GroundingSource(BaseModel):
+    title: str
+    url: str
+
+
+class PriceCompareResponse(BaseModel):
+    product_name: str = ""
+    summary: str
+    price_range: str = ""
+    best_pick: BestPickInfo | None = None
+    offers: list[ProductOffer] = Field(default_factory=list)
+    buying_tips: list[str] = Field(default_factory=list)
+    sources: list[GroundingSource] = Field(default_factory=list)
+

@@ -7,7 +7,7 @@ AETHER는 **Vercel 프로덕션 환경의 Python FastAPI 서버리스 백엔드*
 ```text
 +-----------------------------------------------------------------------+
 |                           Client SPA (React 19)                       |
-| Hero -> Capabilities -> AgentSimulator -> ComhwalMailer -> ChatSandbox|
+| Hero -> Capabilities -> AgentSimulator -> ComhwalMailer -> ShoppingBot |
 +-----------------------------------+-----------------------------------+
                                     | /api/*
                    +----------------+----------------+

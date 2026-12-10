@@ -3,6 +3,7 @@ import Hero from "./components/Hero";
 import Capabilities from "./components/Capabilities";
 import AgentSimulator from "./components/AgentSimulator";
 import ComhwalMailer from "./components/ComhwalMailer";
+import ShoppingPriceBot from "./components/ShoppingPriceBot";
 import ChatSandbox from "./components/ChatSandbox";
 import Footer from "./components/Footer";
 
@@ -34,6 +35,8 @@ export default function App() {
         </div>
 
         <ComhwalMailer />
+
+        <ShoppingPriceBot />
         
         <div ref={chatRef}>
           <ChatSandbox />

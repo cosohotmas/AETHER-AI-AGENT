@@ -74,7 +74,12 @@
 - **실제 이메일 발송 (`POST /api/comhwal/send`)**: Gmail SMTP(`SMTP_USER` / `SMTP_APP_PASSWORD`) 또는 Resend API(`RESEND_API_KEY`)를 통해 반응형 HTML 메일 즉시 발송
 - **매일 오전 08:00 KST 자동 실행 (`GET /api/cron/daily-comhwal`)**: `vercel.json`의 Vercel Cron(`0 23 * * *` UTC)이 매일 정각에 FastAPI 크론 엔드포인트를 호출하여 자동 발송 (`CRON_SECRET` Bearer 토큰 검증 포함)
 
-### 3. 실시간 AI 에이전트 샌드박스 대화 (`ChatSandbox`)
+### 3. 피클 스타일 상품 가격 비교 챗봇 (`ShoppingPriceBot` + `POST /api/shopping/compare`)
+- **실시간 Google Search 그라운딩**: `gemini-4-hydrogen` + Google Search 도구를 결합해 쿠팡, 네이버쇼핑, 11번가, G마켓, 공식몰 등의 최신 가격·배송비·카드 혜택을 실시간으로 조회·비교
+- **조건 필터 및 후속 대화**: 희망 예산 상한(원), 우선 비교 기준(무료/빠른배송, 공식/정품인증, 카드·적립 혜택) 필터와 문맥 기반 후속 질문 지원
+- **검증된 출처 링크**: 검색 그라운딩(`groundingChunks`)에서 추출한 `http`/`https` 외부 링크를 안전하게 검증해 함께 제공
+
+### 4. 실시간 AI 에이전트 샌드박스 대화 (`ChatSandbox`)
 - **서버사이드 Gemini 프록시**: API 키 노출 없이 `/api/chat` 엔드포인트에서 안전하게 추론 수행
 - **무키(Zero-Key) 오프라인 데모 폴백**: `GEMINI_API_KEY`가 설정되지 않은 환경에서도 키워드 기반 시뮬레이션 응답과 안내 배너를 자동 제공
 
@@ -117,7 +122,8 @@ flowchart LR
 │   ├── routers/
 │   │   ├── __init__.py
 │   │   ├── agent.py               # /api/agent/presets, /api/agent/simulate, /api/chat
-│   │   └── comhwal.py             # /api/comhwal/curriculum, /generate, /grade, /send, /cron
+│   │   ├── comhwal.py             # /api/comhwal/curriculum, /generate, /grade, /send, /cron
+│   │   └── shopping.py            # /api/shopping/compare (피클 스타일 상품 가격 비교)
 │   ├── schemas/
 │   │   ├── __init__.py
 │   │   └── models.py              # Pydantic v2 요청/응답 스키마 전체
@@ -125,7 +131,8 @@ flowchart LR
 │       ├── __init__.py
 │       ├── agent_service.py       # ReAct 프리셋 & Gemini 동적 플랜 생성 엔진
 │       ├── comhwal_service.py     # 컴활 1급 커리큘럼, 문제 생성, AI 채점, HTML 렌더링
-│       └── email_service.py       # Gmail SMTP / Resend 이메일 발송 & 수신자 가드
+│       ├── email_service.py       # Gmail SMTP / Resend 이메일 발송 & 수신자 가드
+│       └── shopping_service.py    # Google Search 그라운딩 기반 상품 가격 비교 서비스
 ├── docs/                        # 프로젝트 기획 · 요구사항 · 기술 명세 문서
 │   ├── assets/
 │   │   ├── preview-hero.jpg     # README 프리뷰 이미지 (Hero)
@@ -143,6 +150,7 @@ flowchart LR
 │   │   ├── Capabilities.tsx     # 4대 핵심 역량 및 Chatbot vs Agent 비교 패널
 │   │   ├── AgentSimulator.tsx   # ReAct 루프 시뮬레이터 및 아티팩트 프리뷰
 │   │   ├── ComhwalMailer.tsx    # 컴활 1급 실기 데일리 생성/테스트 발송 UI
+│   │   ├── ShoppingPriceBot.tsx # 피클 스타일 실시간 상품 가격 비교 챗봇 UI
 │   │   ├── ChatSandbox.tsx      # 실시간 Gemini 에이전트 샌드박스 채팅
 │   │   └── Footer.tsx           # 브랜드 및 스택 푸터
 │   ├── App.tsx                  # 메인 애플리케이션 레이아웃 & 스크롤 내비게이션

@@ -57,6 +57,11 @@
 - **FR-05.2 (실전 문제 세트 생성)**: 1과목(Excel) 1문제 + 2과목(Access) 1문제 + 감점 포인트 해설 + 시험장 체크리스트 3종을 구조화 JSON으로 생성한다.
 - **FR-05.3 (이메일 발송 및 보안 가드)**: Gmail SMTP 또는 Resend API로 HTML/텍스트 메일을 발송하며, `RECIPIENT_EMAIL`(데모 기본 `demo@example.com`) 외 임의 주소 발송을 차단한다.
 
+### FR-06. 피클 스타일 상품 가격 비교 챗봇 (`ShoppingPriceBot.tsx` + `backend/routers/shopping.py`)
+- **FR-06.1 (실시간 검색 그라운딩)**: `POST /api/shopping/compare`를 통해 Gemini 4 Hydrogen + Google Search 도구로 쇼핑몰별 가격·배송비·카드 혜택을 실시간 조회한다.
+- **FR-06.2 (예산·조건 필터 & 후속 대화)**: 희망 예산 상한(`budget_krw`), 우선 비교 기준(`condition`), 최근 대화 문맥(`history`)을 반영해 최적 추천 판매처(`best_pick`)와 비교 표를 렌더링한다.
+- **FR-06.3 (안전한 외부 링크 검증)**: 반환되는 모든 판매처 및 검색 출처 URL은 `http:`/`https:` 스킴만 허용하고 `target="_blank" rel="noopener noreferrer"`로 연다.
+
 ---
 
 ## 3. 비기능 요구사항 (Non-Functional Requirements)

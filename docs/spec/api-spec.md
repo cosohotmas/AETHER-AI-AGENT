@@ -3,7 +3,7 @@
 ## 1. 엔드포인트 개요
 
 - **프로덕션 런타임**: Python 3.11 + FastAPI (`api/index.py` → `backend/main.py`)
-- **라우터 구성**: `backend/routers/agent.py`, `backend/routers/comhwal.py`
+- **라우터 구성**: `backend/routers/agent.py`, `backend/routers/comhwal.py`, `backend/routers/shopping.py`
 
 | Method | Path | 라우터 | 설명 |
 | :---: | :--- | :--- | :--- |
@@ -16,6 +16,7 @@
 | `POST` | `/api/comhwal/grade` | `comhwal.py` | 수험생 제출 수식/SQL/VBA 답안 AI 자동 채점(0~100점) 및 감점 요인 피드백 |
 | `POST` | `/api/comhwal/send` | `comhwal.py` | 생성된 브리핑을 등록된 수신자(`RECIPIENT_EMAIL`)로 즉시 이메일 발송 |
 | `GET` | `/api/cron/daily-comhwal` | `comhwal.py` | Vercel Cron(매일 08:00 KST) 자동 생성 및 이메일 발송 (`CRON_SECRET` Bearer) |
+| `POST` | `/api/shopping/compare` | `shopping.py` | Google Search 그라운딩 기반 실시간 상품 가격·배송·혜택 비교 |
 
 ---
 
@@ -70,3 +71,7 @@
 ### 2.3 `POST /api/comhwal/send` & `GET /api/cron/daily-comhwal`
 - **오픈 릴레이 방지 정책**: `RECIPIENT_EMAIL`(데모 기본 `demo@example.com`) 외 다른 주소로 발송 시도 시 `403 Forbidden`을 반환하며, 데모 기본값 상태에서는 실제 메일을 발송하지 않고 `503` 안내를 반환합니다.
 - **Cron 인증**: `vercel.json` 스케줄 `"0 23 * * *"` (UTC 23:00 = 매일 KST 08:00)으로 호출되며, `CRON_SECRET`이 설정된 경우 `Authorization: Bearer <CRON_SECRET>` 헤더를 상수 시간 비교(`hmac.compare_digest`)로 검증합니다.
+
+### 2.4 `POST /api/shopping/compare`
+- **Google Search 그라운딩**: `gemini-4-hydrogen` 모델에 `GoogleSearch` 도구를 연결해 실제 쇼핑몰 판매가·배송비·카드 혜택을 조회하고, `grounding_chunks`의 `http`/`https` 검증 URL을 함께 반환합니다.
+- **요청 필드**: `query` (1~500자), `budget_krw` (선택, 0 이상 정수), `condition` (선택, 우선 기준), `history` (최근 6턴 문맥).

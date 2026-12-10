@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.routers.agent import router as agent_router
 from backend.routers.comhwal import router as comhwal_router
+from backend.routers.shopping import router as shopping_router
 from backend.services.email_service import (
     get_allowed_recipient,
     get_email_provider_status,
@@ -18,7 +19,7 @@ load_dotenv()
 app = FastAPI(
     title="Aether & Comhwal Daily FastAPI Backend",
     version="2.0.0",
-    description="Modular Python FastAPI backend for Aether ReAct orchestration, chat, and Comhwal Level 1 exam generation/grading/email automation.",
+    description="Modular Python FastAPI backend for Aether ReAct orchestration, chat, shopping price comparison, and Comhwal Level 1 automation.",
     redirect_slashes=False,
 )
 
@@ -38,6 +39,7 @@ app.add_middleware(
 
 app.include_router(agent_router)
 app.include_router(comhwal_router)
+app.include_router(shopping_router)
 
 
 @app.get("/api/health")
@@ -51,7 +53,7 @@ def health_check() -> dict[str, Any]:
         "status": "ok",
         "backend": "python-fastapi",
         "version": "2.0.0",
-        "routers": ["agent", "comhwal"],
+        "routers": ["agent", "comhwal", "shopping"],
         "geminiConfigured": gemini_configured,
         "emailConfigured": email_status["configured"],
         "emailProvider": email_status["provider"],
