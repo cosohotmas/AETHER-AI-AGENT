@@ -3,6 +3,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 from backend.schemas.models import PriceCompareRequest
+from backend.services.genai_client import GeminiServiceError
 from backend.services.shopping_service import compare_product_prices
 
 router = APIRouter(prefix="/api", tags=["shopping"])
@@ -13,6 +14,8 @@ def compare_shopping_prices_endpoint(payload: PriceCompareRequest) -> dict[str, 
     try:
         result = compare_product_prices(payload)
         return result.model_dump()
+    except GeminiServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:

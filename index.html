@@ -14,8 +14,19 @@
       content="An interactive, visually stunning showcase and ReAct loop simulator for Aether, an advanced autonomous AI workspace agent."
     />
     <meta property="og:type" content="website" />
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem("aether-theme") === "dark") {
+            document.documentElement.classList.add("dark");
+          } else {
+            document.documentElement.classList.remove("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body>
+  <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
     <div id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>

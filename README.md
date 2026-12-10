@@ -198,18 +198,18 @@ cp .env.example .env
 `.env` 파일에 API 키 및 메일 발송 설정을 입력합니다:
 
 ```env
-GEMINI_API_KEY="your_gemini_api_key"
-RECIPIENT_EMAIL="demo@example.com"
+GEMINI_API_KEY=your_gemini_api_key
+RECIPIENT_EMAIL=demo@example.com
 
 # Gmail SMTP 사용 시 (Google 계정 2단계 인증 > 앱 비밀번호 발급)
-SMTP_USER="sender-demo@example.com"
-SMTP_APP_PASSWORD="your_16_char_app_password"
+SMTP_USER=sender-demo@example.com
+SMTP_APP_PASSWORD=your_16_char_app_password
 
 # 또는 Resend API 사용 시
-RESEND_API_KEY=""
+RESEND_API_KEY=
 
 # Vercel Cron 보호용 임의 시크릿 문자열
-CRON_SECRET="your_random_cron_secret"
+CRON_SECRET=your_random_cron_secret
 ```
 
 ### 3. 로컬 실행

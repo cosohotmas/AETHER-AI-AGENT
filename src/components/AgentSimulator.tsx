@@ -402,13 +402,13 @@ export default function AgentSimulator() {
   const currentStep = currentStepIndex >= 0 ? stepsToDisplay[currentStepIndex] : null;
 
   return (
-    <section className="py-20 px-6 max-w-7xl mx-auto bg-slate-950/20 border-t border-slate-900" id="simulator-section">
+    <section className="py-20 px-6 max-w-7xl mx-auto border-t border-slate-200 dark:border-slate-900" id="simulator-section">
       <div className="text-center mb-16">
-        <h2 className="text-xs font-mono tracking-widest text-sky-400 uppercase mb-3">Interactive Playground</h2>
-        <h3 className="text-3xl sm:text-4xl font-bold font-sans text-white">
+        <h2 className="text-xs font-mono tracking-widest text-sky-600 dark:text-sky-400 uppercase mb-3">Interactive Playground</h2>
+        <h3 className="text-3xl sm:text-4xl font-bold font-sans text-slate-900 dark:text-white">
           AETHER 에이전트 루프 시뮬레이터
         </h3>
-        <p className="text-slate-400 max-w-xl mx-auto mt-4 text-sm sm:text-base">
+        <p className="text-slate-600 dark:text-slate-400 max-w-xl mx-auto mt-4 text-sm sm:text-base">
           사전 정의된 고차원 과제나 나만의 과제를 지정해 보세요. 에이전트가 뒤에서 어떻게 생각(Thought)하고 행동(Action)하는지 실시간 모니터링할 수 있습니다.
         </p>
       </div>
@@ -417,9 +417,9 @@ export default function AgentSimulator() {
         
         {/* Preset Selector & Setup (Left: 4 cols) */}
         <div className="lg:col-span-4 space-y-6" id="setup-panel">
-          <div className="p-6 rounded-2xl border border-slate-900 bg-slate-950/60 shadow-xl">
-            <h4 className="text-sm font-semibold font-mono text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2">
-              <Command className="w-4 h-4 text-sky-400" />
+          <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950/60 shadow-sm dark:shadow-xl">
+            <h4 className="text-sm font-semibold font-mono text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2">
+              <Command className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               <span>작업 시나리오 설정</span>
             </h4>
 
@@ -436,8 +436,8 @@ export default function AgentSimulator() {
                   }}
                   className={`w-full text-left p-3.5 rounded-xl border transition-all duration-300 cursor-pointer ${
                     selectedPresetId === preset.id && !isCustom
-                      ? "border-sky-500/40 bg-sky-500/5 text-white shadow-md shadow-sky-500/5"
-                      : "border-slate-900 bg-slate-950/40 text-slate-400 hover:border-slate-800 hover:text-slate-200"
+                      ? "border-sky-500/50 bg-sky-50 dark:bg-sky-500/5 text-slate-900 dark:text-white shadow-sm"
+                      : "border-slate-200 dark:border-slate-900 bg-slate-50/70 dark:bg-slate-950/40 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-800 hover:text-slate-900 dark:hover:text-slate-200"
                   }`}
                   id={`preset-btn-${preset.id}`}
                 >
@@ -450,8 +450,8 @@ export default function AgentSimulator() {
               <div 
                 className={`p-3.5 rounded-xl border transition-all duration-300 ${
                   isCustom 
-                    ? "border-sky-500/40 bg-sky-500/5 text-white" 
-                    : "border-slate-900 bg-slate-950/40 text-slate-400"
+                    ? "border-sky-500/50 bg-sky-50 dark:bg-sky-500/5 text-slate-900 dark:text-white" 
+                    : "border-slate-200 dark:border-slate-900 bg-slate-50/70 dark:bg-slate-950/40 text-slate-600 dark:text-slate-400"
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
@@ -464,7 +464,7 @@ export default function AgentSimulator() {
                       setIsCustom(e.target.checked);
                       if (e.target.checked) handleReset();
                     }}
-                    className="w-4 h-4 rounded border-slate-800 bg-slate-950 text-sky-500 focus:ring-sky-500/20"
+                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-950 text-sky-600 focus:ring-sky-500/20"
                     id="custom-goal-checkbox"
                   />
                 </div>
@@ -474,16 +474,16 @@ export default function AgentSimulator() {
                   value={customGoal}
                   onChange={(e) => setCustomGoal(e.target.value)}
                   placeholder="예: 우리 서비스에 카카오 로그인 기능 연동하기"
-                  className="w-full bg-slate-950/80 border border-slate-900 rounded-lg py-2 px-3 text-xs text-slate-200 focus:outline-none focus:border-sky-500/40 placeholder:text-slate-600 font-sans"
+                  className="w-full bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-900 rounded-lg py-2 px-3 text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-sky-500/50 placeholder:text-slate-400 dark:placeholder:text-slate-600 font-sans"
                   id="custom-goal-input"
                 />
               </div>
             </div>
 
             {/* Target Objective Card */}
-            <div className="p-4 rounded-xl border border-slate-900 bg-slate-950/80 mb-6">
-              <span className="text-[10px] font-mono text-indigo-400 uppercase tracking-widest font-bold">에이전트 최종 목표 (Objective)</span>
-              <p className="text-xs text-slate-300 mt-1.5 font-normal leading-relaxed">
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-900 bg-slate-50 dark:bg-slate-950/80 mb-6">
+              <span className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400 uppercase tracking-widest font-bold">에이전트 최종 목표 (Objective)</span>
+              <p className="text-xs text-slate-700 dark:text-slate-300 mt-1.5 font-normal leading-relaxed">
                 {isCustom ? (customGoal || "여기에 입력하신 목표가 에이전트의 오케스트레이터 입력값으로 주입됩니다.") : selectedPreset.objective}
               </p>
             </div>
@@ -516,21 +516,21 @@ export default function AgentSimulator() {
 
         {/* Live Visualizer Console (Right: 8 cols) */}
         <div className="lg:col-span-8 space-y-6" id="console-visualizer-panel">
-          <div className="border border-slate-900 rounded-2xl bg-slate-950/60 overflow-hidden shadow-2xl">
+          <div className="border border-slate-200 dark:border-slate-900 rounded-2xl bg-white dark:bg-slate-950/60 overflow-hidden shadow-lg dark:shadow-2xl">
             {/* Header / Tabs */}
-            <div className="flex items-center justify-between border-b border-slate-900 px-6 py-4 bg-slate-950/40">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-900 px-6 py-4 bg-slate-50 dark:bg-slate-950/40">
               <div className="flex items-center gap-3">
-                <div className="w-2 h-2 rounded-full bg-sky-500 animate-ping" />
-                <span className="text-xs font-mono font-bold tracking-wider text-slate-300">AETHER CONSOLE OS v1.4</span>
+                <div className="w-2 h-2 rounded-full bg-sky-500" />
+                <span className="text-xs font-mono font-bold tracking-wider text-slate-700 dark:text-slate-300">AETHER CONSOLE</span>
               </div>
 
               <div className="flex gap-2">
                 <button
                   onClick={() => setActiveTab("loop")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     activeTab === "loop"
-                      ? "bg-slate-900 text-sky-400 border border-slate-800"
-                      : "text-slate-500 hover:text-slate-300"
+                      ? "bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-800 shadow-xs dark:shadow-none"
+                      : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
                   }`}
                   id="tab-btn-loop"
                 >
@@ -539,10 +539,10 @@ export default function AgentSimulator() {
                 <button
                   disabled={currentStepIndex < stepsToDisplay.length - 1 && consoleLogs.length === 0}
                   onClick={() => setActiveTab("artifact")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     activeTab === "artifact"
-                      ? "bg-slate-900 text-sky-400 border border-slate-800"
-                      : "text-slate-500 hover:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed"
+                      ? "bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-800 shadow-xs dark:shadow-none"
+                      : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed"
                   }`}
                   id="tab-btn-artifact"
                 >
@@ -564,10 +564,10 @@ export default function AgentSimulator() {
                     id="loop-view-container"
                   >
                     {/* Live step visualization (Left: 5 cols inside console) */}
-                    <div className="md:col-span-5 flex flex-col justify-between h-full bg-slate-950/80 p-5 rounded-xl border border-slate-900/60">
+                    <div className="md:col-span-5 flex flex-col justify-between h-full bg-slate-50 dark:bg-slate-950/80 p-5 rounded-xl border border-slate-200 dark:border-slate-900/60">
                       <div>
-                        <div className="flex items-center gap-2 text-xs font-mono text-slate-500 mb-4 border-b border-slate-900 pb-2">
-                          <Brain className="w-3.5 h-3.5 text-indigo-400" />
+                        <div className="flex items-center gap-2 text-xs font-mono text-slate-500 mb-4 border-b border-slate-200 dark:border-slate-900 pb-2">
+                          <Brain className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                           <span>COGNITIVE PHASE</span>
                         </div>
 
@@ -575,43 +575,43 @@ export default function AgentSimulator() {
                           <div className="space-y-4">
                             <div className="flex items-center gap-2">
                               <span className={`text-[10px] uppercase font-mono font-extrabold px-2 py-0.5 rounded border ${
-                                currentStep.phase === "planning" ? "bg-amber-500/10 border-amber-500/20 text-amber-400" :
-                                currentStep.phase === "thought" ? "bg-indigo-500/10 border-indigo-500/20 text-indigo-400" :
-                                currentStep.phase === "action" ? "bg-sky-500/10 border-sky-500/20 text-sky-400" :
-                                currentStep.phase === "observation" ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400" :
-                                currentStep.phase === "reflection" ? "bg-purple-500/10 border-purple-500/20 text-purple-400" :
-                                "bg-rose-500/10 border-rose-500/20 text-rose-400"
+                                currentStep.phase === "planning" ? "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400" :
+                                currentStep.phase === "thought" ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-700 dark:text-indigo-400" :
+                                currentStep.phase === "action" ? "bg-sky-500/10 border-sky-500/30 text-sky-700 dark:text-sky-400" :
+                                currentStep.phase === "observation" ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400" :
+                                currentStep.phase === "reflection" ? "bg-purple-500/10 border-purple-500/30 text-purple-700 dark:text-purple-400" :
+                                "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-400"
                               }`}>
                                 {currentStep.phase}
                               </span>
-                              <span className="text-xs font-mono text-slate-400">Step {currentStepIndex + 1} of {stepsToDisplay.length}</span>
+                              <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">Step {currentStepIndex + 1} of {stepsToDisplay.length}</span>
                             </div>
 
-                            <h5 className="text-sm font-sans font-semibold text-slate-100 leading-snug">
+                            <h5 className="text-sm font-sans font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                               {currentStep.message}
                             </h5>
 
-                            <p className="text-xs text-slate-400 font-mono bg-slate-950 p-3 rounded-lg border border-slate-900 leading-relaxed max-h-[160px] overflow-y-auto">
+                            <p className="text-xs text-slate-600 dark:text-slate-400 font-mono bg-white dark:bg-slate-950 p-3 rounded-lg border border-slate-200 dark:border-slate-900 leading-relaxed max-h-[160px] overflow-y-auto">
                               {currentStep.details}
                             </p>
                           </div>
                         ) : (
-                          <div className="h-[200px] flex flex-col items-center justify-center text-center text-slate-600">
-                            <Sparkles className="w-8 h-8 opacity-25 mb-3" />
+                          <div className="h-[200px] flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-600">
+                            <Sparkles className="w-8 h-8 opacity-30 mb-3" />
                             <p className="text-xs">상단의 <strong>자율 실행 루프 작동</strong> 버튼을 클릭하여 시뮬레이션을 실행하세요.</p>
                           </div>
                         )}
                       </div>
 
                       {/* Micro progress line */}
-                      <div className="pt-4 border-t border-slate-900">
+                      <div className="pt-4 border-t border-slate-200 dark:border-slate-900">
                         <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 mb-1.5">
                           <span>AGENT LOOP PROGRESS</span>
-                          <span>{currentStepIndex >= 0 ? Math.round(((currentStepIndex + 1) / stepsToDisplay.length) * 100) : 0}%</span>
+                          <span className="tabular-nums">{currentStepIndex >= 0 ? Math.round(((currentStepIndex + 1) / stepsToDisplay.length) * 100) : 0}%</span>
                         </div>
-                        <div className="h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                        <div className="h-1.5 bg-slate-200 dark:bg-slate-900 rounded-full overflow-hidden">
                           <div 
-                            className="h-full bg-gradient-to-r from-sky-400 to-indigo-500 rounded-full transition-all duration-300" 
+                            className="h-full bg-gradient-to-r from-sky-500 to-indigo-500 rounded-full transition-all duration-300" 
                             style={{ width: `${currentStepIndex >= 0 ? ((currentStepIndex + 1) / stepsToDisplay.length) * 100 : 0}%` }}
                           />
                         </div>
@@ -619,29 +619,29 @@ export default function AgentSimulator() {
                     </div>
 
                     {/* Terminal text output (Right: 7 cols inside console) */}
-                    <div className="md:col-span-7 flex flex-col h-full bg-slate-950 p-4 rounded-xl border border-slate-900/60">
-                      <div className="flex items-center gap-1.5 text-xs font-mono text-slate-500 mb-3 border-b border-slate-900 pb-2">
+                    <div className="md:col-span-7 flex flex-col h-full bg-slate-900 dark:bg-slate-950 p-4 rounded-xl border border-slate-800 dark:border-slate-900/60">
+                      <div className="flex items-center gap-1.5 text-xs font-mono text-slate-400 dark:text-slate-500 mb-3 border-b border-slate-800 dark:border-slate-900 pb-2">
                         <Terminal className="w-3.5 h-3.5" />
                         <span>RUNTIME LOGGER STREAM</span>
                       </div>
 
                       <div 
                         ref={logContainerRef}
-                        className="flex-1 overflow-y-auto font-mono text-xs text-slate-400 space-y-2.5 pr-2 leading-relaxed"
+                        className="flex-1 overflow-y-auto font-mono text-xs text-slate-300 dark:text-slate-400 space-y-2.5 pr-2 leading-relaxed"
                         id="terminal-logs"
                       >
                         {consoleLogs.length === 0 ? (
-                          <p className="text-slate-600 italic">No logs initialized. Waiting for engine boot...</p>
+                          <p className="text-slate-500 dark:text-slate-600 italic">No logs initialized. Waiting for engine boot...</p>
                         ) : (
                           consoleLogs.map((log, index) => {
-                            let textClass = "text-slate-400";
+                            let textClass = "text-slate-300 dark:text-slate-400";
                             if (log.startsWith("[THOUGHT]")) textClass = "text-indigo-300 font-semibold";
                             else if (log.startsWith("[ACTION]")) textClass = "text-sky-300 font-bold";
                             else if (log.startsWith("[OBSERVATION]")) textClass = "text-emerald-300";
                             else if (log.startsWith("[REFLECTION]")) textClass = "text-purple-300 font-medium";
                             else if (log.startsWith("[DONE]")) textClass = "text-emerald-400 font-bold";
                             else if (log.startsWith("[AETHER")) textClass = "text-sky-400";
-                            else if (log.startsWith("↳")) textClass = "text-slate-500 pl-4 text-[11px]";
+                            else if (log.startsWith("↳")) textClass = "text-slate-400 dark:text-slate-500 pl-4 text-[11px]";
 
                             return (
                               <p key={index} className={textClass}>
@@ -651,7 +651,7 @@ export default function AgentSimulator() {
                           })
                         )}
                         {isPlaying && (
-                          <div className="flex items-center gap-1.5 text-[10px] text-sky-400 font-bold animate-pulse mt-2">
+                          <div className="flex items-center gap-1.5 text-[10px] text-sky-400 font-bold mt-2">
                             <Loader2 className="w-3 h-3 animate-spin" />
                             <span>AETHER DECIDING NEXT COGNITIVE ACTION...</span>
                           </div>
@@ -665,16 +665,16 @@ export default function AgentSimulator() {
                     initial={{ opacity: 0, scale: 0.98 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0 }}
-                    className="h-full flex flex-col bg-slate-950 p-5 rounded-xl border border-slate-900 overflow-y-auto"
+                    className="h-full flex flex-col bg-slate-50 dark:bg-slate-950 p-5 rounded-xl border border-slate-200 dark:border-slate-900 overflow-y-auto"
                     id="artifact-view-container"
                   >
                     {/* Render completed preset components/documents */}
                     {selectedPresetId === "preset-react" && !isCustom ? (
                       <div className="space-y-4" id="artifact-react">
-                        <div className="flex items-center justify-between border-b border-slate-900 pb-3">
+                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-900 pb-3">
                           <div>
-                            <span className="text-[10px] font-mono text-emerald-400 font-bold bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">COMPILED SUCCESS</span>
-                            <h5 className="text-sm font-semibold text-white mt-1">/src/components/Toggle.tsx</h5>
+                            <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">COMPILED SUCCESS</span>
+                            <h5 className="text-sm font-semibold text-slate-900 dark:text-white mt-1">/src/components/Toggle.tsx</h5>
                           </div>
                           <div className="flex items-center gap-1.5 text-xs text-slate-500 font-mono">
                             <Code className="w-3.5 h-3.5" />
@@ -683,31 +683,31 @@ export default function AgentSimulator() {
                         </div>
 
                         {/* Interactive Toggle Demo Area */}
-                        <div className="flex flex-col items-center justify-center p-6 bg-slate-950 border border-slate-900 rounded-xl">
+                        <div className="flex flex-col items-center justify-center p-6 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-900 rounded-xl">
                           <InteractiveToggleSandbox />
                         </div>
 
-                        <div className="p-3 bg-slate-950 rounded-lg border border-slate-900 font-mono text-[11px] text-slate-500">
-                          <span className="text-sky-400 font-bold">Aether reflection comment:</span> aria-checked 속성과 모션 스프링 감도를 0.4초로 튜닝하여, 시각 피드백 속도와 키보드 접근성 규격을 완벽히 확보했습니다.
+                        <div className="p-3 bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-900 font-mono text-[11px] text-slate-600 dark:text-slate-500">
+                          <span className="text-sky-600 dark:text-sky-400 font-bold">Aether reflection comment:</span> aria-checked 속성과 모션 스프링 감도를 0.4초로 튜닝하여, 시각 피드백 속도와 키보드 접근성 규격을 완벽히 확보했습니다.
                         </div>
                       </div>
                     ) : selectedPresetId === "preset-security" && !isCustom ? (
-                      <div className="space-y-4 font-mono text-xs text-slate-300" id="artifact-security">
-                        <div className="flex items-center justify-between border-b border-slate-900 pb-3">
+                      <div className="space-y-4 font-mono text-xs text-slate-700 dark:text-slate-300" id="artifact-security">
+                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-900 pb-3">
                           <div>
-                            <span className="text-[10px] font-mono text-rose-400 font-bold bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded">SECURITY INCIDENT REPORT</span>
-                            <h5 className="text-sm font-semibold text-white mt-1">/security/incident-report-102.md</h5>
+                            <span className="text-[10px] font-mono text-rose-700 dark:text-rose-400 font-bold bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded">SECURITY INCIDENT REPORT</span>
+                            <h5 className="text-sm font-semibold text-slate-900 dark:text-white mt-1">/security/incident-report-102.md</h5>
                           </div>
-                          <ShieldAlert className="w-4 h-4 text-rose-400" />
+                          <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                         </div>
 
-                        <div className="space-y-3 bg-slate-950 p-4 rounded-xl border border-slate-900 max-h-[260px] overflow-y-auto leading-relaxed text-slate-400">
-                          <p className="text-rose-400 font-bold"># 침해 탐지 및 완화 가이드라인 v1.02</p>
+                        <div className="space-y-3 bg-white dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-900 max-h-[260px] overflow-y-auto leading-relaxed text-slate-600 dark:text-slate-400">
+                          <p className="text-rose-600 dark:text-rose-400 font-bold"># 침해 탐지 및 완화 가이드라인 v1.02</p>
                           <p><strong>탐지 시각:</strong> 2026년 7월 2일 20:04 (UTC+9)</p>
                           <p><strong>탐지 대상:</strong> 198.51.100.42 (해외 악성 클라우드 봇넷으로 추정)</p>
-                          <p><strong>위협 분석:</strong> 특정 IP에서 존재하지 않는 민감 정보 파일(<code className="bg-slate-900 px-1 py-0.5 rounded text-sky-400">.env</code> 및 <code className="bg-slate-900 px-1 py-0.5 rounded text-sky-400">/wp-admin</code>)에 지속적인 4xx 무단 조회를 시도하여 서버 취약점 탐지 봇으로 자동 격리 조치함.</p>
-                          <p className="text-emerald-400 font-bold"># 차단 완화 조치 가이드라인 (IPTables)</p>
-                          <pre className="bg-slate-900 p-2.5 rounded border border-slate-800 text-[10px] text-slate-300">
+                          <p><strong>위협 분석:</strong> 특정 IP에서 존재하지 않는 민감 정보 파일(<code className="bg-slate-100 dark:bg-slate-900 px-1 py-0.5 rounded text-sky-700 dark:text-sky-400">.env</code> 및 <code className="bg-slate-100 dark:bg-slate-900 px-1 py-0.5 rounded text-sky-700 dark:text-sky-400">/wp-admin</code>)에 지속적인 4xx 무단 조회를 시도하여 서버 취약점 탐지 봇으로 자동 격리 조치함.</p>
+                          <p className="text-emerald-700 dark:text-emerald-400 font-bold"># 차단 완화 조치 가이드라인 (IPTables)</p>
+                          <pre className="bg-slate-900 p-2.5 rounded border border-slate-800 text-[10px] text-slate-200">
 {`# 198.51.100.42 악성 공격지 IP 전면 차단 등록
 sudo iptables -A INPUT -s 198.51.100.42 -j DROP
 
@@ -721,18 +721,18 @@ location ~ /\\.env {
                       </div>
                     ) : selectedPresetId === "preset-market" && !isCustom ? (
                       <div className="space-y-4" id="artifact-market">
-                        <div className="flex items-center justify-between border-b border-slate-900 pb-3">
+                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-900 pb-3">
                           <div>
-                            <span className="text-[10px] font-mono text-emerald-400 font-bold bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">MARKET RESEARCH</span>
-                            <h5 className="text-sm font-semibold text-white mt-1">SaaS 협업 툴 최신 동향 비교표</h5>
+                            <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">MARKET RESEARCH</span>
+                            <h5 className="text-sm font-semibold text-slate-900 dark:text-white mt-1">SaaS 협업 툴 최신 동향 비교표</h5>
                           </div>
-                          <Table className="w-4 h-4 text-emerald-400" />
+                          <Table className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                         </div>
 
                         <div className="overflow-x-auto">
-                          <table className="w-full text-left text-xs text-slate-400 border-collapse">
+                          <table className="w-full text-left text-xs text-slate-600 dark:text-slate-400 border-collapse">
                             <thead>
-                              <tr className="border-b border-slate-900 text-slate-300 font-semibold bg-slate-950">
+                              <tr className="border-b border-slate-200 dark:border-slate-900 text-slate-800 dark:text-slate-300 font-semibold bg-white dark:bg-slate-950">
                                 <th className="p-2">도구명</th>
                                 <th className="p-2">최근 변동가</th>
                                 <th className="p-2">주요 강점</th>
@@ -741,24 +741,24 @@ location ~ /\\.env {
                               </tr>
                             </thead>
                             <tbody>
-                              <tr className="border-b border-slate-900/60 hover:bg-slate-900/10">
-                                <td className="p-2 font-semibold text-white">Notion</td>
-                                <td className="p-2">$10 (Plus 기준)</td>
-                                <td className="p-2 text-emerald-400/80">풍부한 자유도, AI 결합 문서화</td>
+                              <tr className="border-b border-slate-200/70 dark:border-slate-900/60 hover:bg-slate-100/60 dark:hover:bg-slate-900/10">
+                                <td className="p-2 font-semibold text-slate-900 dark:text-white">Notion</td>
+                                <td className="p-2 tabular-nums">$10 (Plus 기준)</td>
+                                <td className="p-2 text-emerald-700 dark:text-emerald-400/80">풍부한 자유도, AI 결합 문서화</td>
                                 <td className="p-2">비정형 구조화, 대용량 속도 저하</td>
                                 <td className="p-2">스타트업 및 비기술진 친화적 문서화 적합</td>
                               </tr>
-                              <tr className="border-b border-slate-900/60 hover:bg-slate-900/10">
-                                <td className="p-2 font-semibold text-white">Jira</td>
-                                <td className="p-2">$8.15 (Standard)</td>
-                                <td className="p-2 text-emerald-400/80">강력한 개발 라이프사이클 추적</td>
+                              <tr className="border-b border-slate-200/70 dark:border-slate-900/60 hover:bg-slate-100/60 dark:hover:bg-slate-900/10">
+                                <td className="p-2 font-semibold text-slate-900 dark:text-white">Jira</td>
+                                <td className="p-2 tabular-nums">$8.15 (Standard)</td>
+                                <td className="p-2 text-emerald-700 dark:text-emerald-400/80">강력한 개발 라이프사이클 추적</td>
                                 <td className="p-2">높은 학습 장벽, 헤비한 UI</td>
                                 <td className="p-2">소프트웨어 개발팀의 표준 협업 툴로 추천</td>
                               </tr>
-                              <tr className="border-b border-slate-900/60 hover:bg-slate-900/10">
-                                <td className="p-2 font-semibold text-white">Monday.com</td>
-                                <td className="p-2">$9 (Basic)</td>
-                                <td className="p-2 text-emerald-400/80">시각적 워크플로우, 편리한 자동화</td>
+                              <tr className="border-b border-slate-200/70 dark:border-slate-900/60 hover:bg-slate-100/60 dark:hover:bg-slate-900/10">
+                                <td className="p-2 font-semibold text-slate-900 dark:text-white">Monday.com</td>
+                                <td className="p-2 tabular-nums">$9 (Basic)</td>
+                                <td className="p-2 text-emerald-700 dark:text-emerald-400/80">시각적 워크플로우, 편리한 자동화</td>
                                 <td className="p-2">위젯 제한, 비용 확장 부담</td>
                                 <td className="p-2">중소기업의 비즈니스 프로젝트 관리에 특화</td>
                               </tr>
@@ -769,20 +769,20 @@ location ~ /\\.env {
                     ) : (
                       // Custom preset completed fallback
                       <div className="space-y-4" id="artifact-custom">
-                        <div className="flex items-center justify-between border-b border-slate-900 pb-3">
+                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-900 pb-3">
                           <div>
-                            <span className="text-[10px] font-mono text-sky-400 font-bold bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded">CUSTOM OBJECTIVE FULFILLED</span>
-                            <h5 className="text-sm font-semibold text-white mt-1">/results/custom_artifact.md</h5>
+                            <span className="text-[10px] font-mono text-sky-700 dark:text-sky-400 font-bold bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded">CUSTOM OBJECTIVE FULFILLED</span>
+                            <h5 className="text-sm font-semibold text-slate-900 dark:text-white mt-1">/results/custom_artifact.md</h5>
                           </div>
-                          <CheckCircle2 className="w-4 h-4 text-sky-400" />
+                          <CheckCircle2 className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                         </div>
 
-                        <div className="p-4 rounded-xl border border-slate-900 bg-slate-950 space-y-3 max-h-[260px] overflow-y-auto leading-relaxed">
-                          <p className="text-sm font-bold text-sky-400"># 에이전트 과업 완료 결과 보고서</p>
-                          <p className="text-xs text-slate-400"><strong>요청 목표:</strong> "{customGoal}"</p>
-                          <p className="text-xs text-slate-300">요청하신 커스텀 과제를 에이전트 ReAct 계획 모듈에 투입하여, 자율적으로 샌드박스 내부 설계와 정보 획득을 끝마쳤습니다. 에이전트가 가상 셸에서 코드를 작성하고 오류 검정 필터 및 검토 단계(Reflection)를 거쳐 완전한 결과 보고서를 파일 시스템에 커밋했습니다.</p>
+                        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950 space-y-3 max-h-[260px] overflow-y-auto leading-relaxed">
+                          <p className="text-sm font-bold text-sky-600 dark:text-sky-400"># 에이전트 과업 완료 결과 보고서</p>
+                          <p className="text-xs text-slate-600 dark:text-slate-400"><strong>요청 목표:</strong> "{customGoal}"</p>
+                          <p className="text-xs text-slate-700 dark:text-slate-300">요청하신 커스텀 과제를 에이전트 ReAct 계획 모듈에 투입하여, 자율적으로 샌드박스 내부 설계와 정보 획득을 끝마쳤습니다. 에이전트가 가상 셸에서 코드를 작성하고 오류 검정 필터 및 검토 단계(Reflection)를 거쳐 완전한 결과 보고서를 파일 시스템에 커밋했습니다.</p>
                           
-                          <div className="p-3 rounded border border-slate-800 bg-slate-900/60 text-xs flex items-center gap-2 text-slate-400">
+                          <div className="p-3 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-xs flex items-center gap-2 text-slate-600 dark:text-slate-400">
                             <span className="w-2 h-2 rounded-full bg-emerald-500" />
                             <span>결과물 파일이 로컬 드라이브에 안전하게 컴파일 및 캐시 정합성 마킹 완료되었습니다.</span>
                           </div>
@@ -806,17 +806,17 @@ function InteractiveToggleSandbox() {
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <div className="p-3 rounded-full bg-slate-900/50 border border-slate-800 flex items-center justify-center">
+      <div className="p-3 rounded-full bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 flex items-center justify-center">
         {enabled ? (
-          <Sparkles className="w-8 h-8 text-amber-400 animate-pulse" />
+          <Sparkles className="w-8 h-8 text-amber-500 dark:text-amber-400" />
         ) : (
-          <Terminal className="w-8 h-8 text-slate-600" />
+          <Terminal className="w-8 h-8 text-slate-500 dark:text-slate-600" />
         )}
       </div>
 
       <div>
         <p className="text-xs font-mono text-slate-500">LIVE ARTIFACT PREVIEW</p>
-        <p className="text-sm font-medium text-slate-200 mt-1">
+        <p className="text-sm font-medium text-slate-800 dark:text-slate-200 mt-1">
           {enabled ? "시스템 상태: 활성화 (ACTIVE)" : "시스템 상태: 절전 (SLEEP)"}
         </p>
       </div>
@@ -827,7 +827,7 @@ function InteractiveToggleSandbox() {
         <button
           onClick={() => setEnabled(!enabled)}
           className={`w-14 h-7 rounded-full p-0.5 transition-colors duration-300 relative focus:outline-none focus:ring-2 focus:ring-sky-500/20 cursor-pointer ${
-            enabled ? "bg-gradient-to-r from-sky-500 to-indigo-500" : "bg-slate-800"
+            enabled ? "bg-gradient-to-r from-sky-500 to-indigo-500" : "bg-slate-300 dark:bg-slate-800"
           }`}
           aria-checked={enabled}
           role="switch"
@@ -842,7 +842,7 @@ function InteractiveToggleSandbox() {
             {enabled && <Check className="w-3.5 h-3.5 text-sky-500 font-extrabold" />}
           </motion.div>
         </button>
-        <span className="text-xs text-sky-400 font-mono font-bold">ON</span>
+        <span className="text-xs text-sky-600 dark:text-sky-400 font-mono font-bold">ON</span>
       </div>
     </div>
   );

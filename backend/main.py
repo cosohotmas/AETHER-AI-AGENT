@@ -13,6 +13,7 @@ from backend.services.email_service import (
     get_email_provider_status,
     mask_email,
 )
+from backend.services.genai_client import get_clean_gemini_api_key
 
 load_dotenv()
 
@@ -44,8 +45,7 @@ app.include_router(shopping_router)
 
 @app.get("/api/health")
 def health_check() -> dict[str, Any]:
-    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
-    gemini_configured = bool(gemini_key and gemini_key != "MY_GEMINI_API_KEY")
+    gemini_configured = bool(get_clean_gemini_api_key())
     email_status = get_email_provider_status()
     cron_configured = bool(os.getenv("CRON_SECRET", "").strip())
 

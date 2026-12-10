@@ -1,10 +1,8 @@
 import json
-import os
 import re
 from typing import Any
 from urllib.parse import urlparse
 
-from google import genai
 from google.genai import types
 
 from backend.schemas.models import (
@@ -14,18 +12,13 @@ from backend.schemas.models import (
     PriceCompareResponse,
     ProductOffer,
 )
+from backend.services.genai_client import (
+    GeminiServiceError,
+    get_genai_client,
+    raise_friendly_gemini_error,
+)
 
 MODEL_NAME = "gemini-4-hydrogen"
-
-
-def _get_genai_client() -> genai.Client | None:
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key or api_key == "MY_GEMINI_API_KEY":
-        return None
-    return genai.Client(
-        api_key=api_key,
-        http_options=types.HttpOptions(headers={"User-Agent": "aistudio-build"}),
-    )
 
 
 def sanitize_external_url(raw_url: str | None) -> str:
@@ -107,11 +100,12 @@ def _normalize_price_krw(value: Any) -> int | None:
 
 
 def compare_product_prices(payload: PriceCompareRequest) -> PriceCompareResponse:
-    client = _get_genai_client()
+    client = get_genai_client(with_user_agent=True)
     if client is None:
-        raise RuntimeError(
+        raise GeminiServiceError(
             "GEMINI_API_KEY가 설정되지 않아 실시간 상품 가격 비교를 수행할 수 없습니다. "
-            "Settings > Secrets 또는 환경변수에 GEMINI_API_KEY를 설정해 주세요."
+            "Settings > Secrets 또는 Vercel 환경변수에 GEMINI_API_KEY를 설정한 뒤 다시 시도해 주세요.",
+            status_code=503,
         )
 
     system_instruction = (
@@ -165,18 +159,24 @@ def compare_product_prices(payload: PriceCompareRequest) -> PriceCompareResponse
         "Google Search로 최신 가격·배송·혜택을 조회하고 최대 5개 판매처 비교 JSON을 생성하세요."
     )
 
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents="\n\n".join(prompt_parts),
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            tools=[types.Tool(google_search=types.GoogleSearch())],
-        ),
-    )
+    try:
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents="\n\n".join(prompt_parts),
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                tools=[types.Tool(google_search=types.GoogleSearch())],
+            ),
+        )
+    except Exception as exc:
+        raise_friendly_gemini_error(exc, "상품 가격 비교 중 오류가 발생했습니다")
 
     raw_text = (response.text or "").strip()
     if not raw_text:
-        raise RuntimeError("Gemini 검색 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.")
+        raise GeminiServiceError(
+            "Gemini 검색 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.",
+            status_code=502,
+        )
 
     sources = _extract_grounding_sources(response)
     parsed = _extract_json_block(raw_text)

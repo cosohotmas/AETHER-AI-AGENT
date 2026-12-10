@@ -2,11 +2,11 @@ import json
 import os
 from typing import Any
 
-from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
 from backend.schemas.models import AgentStepSchema, AgentTaskPresetSchema
+from backend.services.genai_client import get_genai_client
 
 MODEL_NAME = "gemini-4-hydrogen"
 
@@ -232,11 +232,8 @@ AGENT_PRESETS: list[AgentTaskPresetSchema] = [
 ]
 
 
-def _get_genai_client() -> genai.Client | None:
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key or api_key == "MY_GEMINI_API_KEY":
-        return None
-    return genai.Client(api_key=api_key)
+def _get_genai_client():
+    return get_genai_client(with_user_agent=True)
 
 
 def get_presets() -> list[dict[str, Any]]:

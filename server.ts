@@ -17,10 +17,20 @@ const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 app.use(express.json());
 
 // Initialize Gemini AI securely server-side if key is present
-const apiKey = process.env.GEMINI_API_KEY?.trim();
+const PLACEHOLDER_GEMINI_KEYS = new Set([
+  "",
+  "MY_GEMINI_API_KEY",
+  "your_gemini_api_key",
+  "구글_AI_Studio_API_키",
+]);
+const rawApiKey = (process.env.GEMINI_API_KEY || "")
+  .trim()
+  .replace(/^["']+|["']+$/g, "")
+  .trim();
+const apiKey = PLACEHOLDER_GEMINI_KEYS.has(rawApiKey) ? "" : rawApiKey;
 let ai: GoogleGenAI | null = null;
 
-if (apiKey && apiKey !== "MY_GEMINI_API_KEY") {
+if (apiKey) {
   try {
     ai = new GoogleGenAI({
       apiKey,
@@ -36,6 +46,31 @@ if (apiKey && apiKey !== "MY_GEMINI_API_KEY") {
   }
 } else {
   console.log("No GEMINI_API_KEY found, running in local simulated mode for chat.");
+}
+
+function mapGeminiError(error: unknown, context: string): { statusCode: number; detail: string } {
+  const raw = error instanceof Error ? error.message : String(error || "");
+  const upper = raw.toUpperCase();
+
+  if (upper.includes("API_KEY_INVALID") || upper.includes("API KEY NOT VALID")) {
+    return {
+      statusCode: 400,
+      detail: `${context}: 등록된 GEMINI_API_KEY가 유효하지 않습니다. Settings > Secrets 또는 Vercel Environment Variables에 Google AI Studio에서 발급받은 유효한 키(AIza...)가 따옴표·공백 없이 정확히 입력되었는지 확인해 주세요.`,
+    };
+  }
+  if (upper.includes("PERMISSION_DENIED")) {
+    return {
+      statusCode: 403,
+      detail: `${context}: Gemini API 키 권한이 거부되었습니다(403). Settings > Secrets에서 API 키를 확인해 주세요.`,
+    };
+  }
+  if (upper.includes("RESOURCE_EXHAUSTED") || upper.includes("429")) {
+    return {
+      statusCode: 429,
+      detail: `${context}: Gemini API 요청 한도를 초과했습니다(429). 잠시 후 다시 시도하거나 유료 등급 API 키를 확인해 주세요.`,
+    };
+  }
+  return { statusCode: 500, detail: `${context}: ${raw}` };
 }
 
 interface ExamProblem {
@@ -913,9 +948,8 @@ app.post("/api/shopping/compare", async (req, res) => {
       sources,
     });
   } catch (error: unknown) {
-    const msg =
-      error instanceof Error ? error.message : "상품 가격 비교 중 오류가 발생했습니다.";
-    return res.status(500).json({ detail: msg });
+    const mapped = mapGeminiError(error, "상품 가격 비교 중 오류가 발생했습니다");
+    return res.status(mapped.statusCode).json({ detail: mapped.detail });
   }
 });
 

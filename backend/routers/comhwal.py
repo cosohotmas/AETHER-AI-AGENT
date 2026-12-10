@@ -21,6 +21,7 @@ from backend.services.email_service import (
     mask_email,
     send_email_message,
 )
+from backend.services.genai_client import GeminiServiceError
 
 router = APIRouter(prefix="/api", tags=["comhwal"])
 
@@ -39,6 +40,8 @@ def generate_comhwal_endpoint(payload: GenerateComhwalRequest | None = None) -> 
             "briefing": briefing.model_dump(),
             "recipientEmail": mask_email(get_allowed_recipient()),
         }
+    except GeminiServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -53,6 +56,8 @@ def grade_comhwal_endpoint(payload: GradeAnswerRequest) -> dict[str, Any]:
     try:
         result = grade_comhwal_answer(payload)
         return result.model_dump()
+    except GeminiServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -86,6 +91,8 @@ def send_comhwal_endpoint(payload: SendComhwalRequest | None = None) -> dict[str
             "briefing": briefing.model_dump(),
             **result,
         }
+    except GeminiServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
@@ -121,6 +128,8 @@ def daily_comhwal_cron(authorization: str | None = Header(default=None)) -> dict
             "subject": subject,
             **result,
         }
+    except GeminiServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:

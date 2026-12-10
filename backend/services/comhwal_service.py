@@ -4,13 +4,16 @@ import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from google import genai
 from google.genai import types
 
 from backend.schemas.models import (
     ComhwalBriefing,
     GradeAnswerRequest,
     GradeAnswerResponse,
+)
+from backend.services.genai_client import (
+    get_genai_client,
+    raise_friendly_gemini_error,
 )
 
 KST = timezone(timedelta(hours=9))
@@ -47,11 +50,8 @@ COMHWAL_CURRICULUM: dict[str, Any] = {
 }
 
 
-def _get_genai_client() -> genai.Client | None:
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key or api_key == "MY_GEMINI_API_KEY":
-        return None
-    return genai.Client(api_key=api_key)
+def _get_genai_client():
+    return get_genai_client(with_user_agent=True)
 
 
 def get_comhwal_curriculum() -> dict[str, Any]:
@@ -157,15 +157,18 @@ def generate_comhwal_briefing(focus_topic: str | None = None) -> ComhwalBriefing
         "오늘자 컴활 1급 실기 상시 시험 대비 데일리 문제 세트를 JSON 스키마에 맞춰 생성해 주세요."
     )
 
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            response_mime_type="application/json",
-            response_schema=ComhwalBriefing,
-        ),
-    )
+    try:
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                response_mime_type="application/json",
+                response_schema=ComhwalBriefing,
+            ),
+        )
+    except Exception as exc:
+        raise_friendly_gemini_error(exc, "컴활 1급 실기 문제 생성 중 오류가 발생했습니다")
 
     raw_text = (response.text or "").strip()
     if not raw_text:
@@ -200,15 +203,18 @@ def grade_comhwal_answer(payload: GradeAnswerRequest) -> GradeAnswerResponse:
         f"[수험생 제출 답안]\n{payload.user_answer}\n"
     )
 
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            response_mime_type="application/json",
-            response_schema=GradeAnswerResponse,
-        ),
-    )
+    try:
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                response_mime_type="application/json",
+                response_schema=GradeAnswerResponse,
+            ),
+        )
+    except Exception as exc:
+        raise_friendly_gemini_error(exc, "답안 채점 중 오류가 발생했습니다")
 
     raw_text = (response.text or "").strip()
     if not raw_text:
