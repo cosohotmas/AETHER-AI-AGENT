@@ -48,6 +48,48 @@ if (apiKey) {
   console.log("No GEMINI_API_KEY found, running in local simulated mode for chat.");
 }
 
+const FALLBACK_MODEL_NAME = "gemini-3.5-flash-lite";
+
+function isRateLimitError(error: unknown): boolean {
+  const status = (error as { status?: number; statusCode?: number; code?: number } | null)?.status
+    ?? (error as { statusCode?: number } | null)?.statusCode
+    ?? (error as { code?: number } | null)?.code;
+  if (status === 429) return true;
+  const raw = error instanceof Error ? error.message : String(error || "");
+  const upper = raw.toUpperCase();
+  return upper.includes("RESOURCE_EXHAUSTED") || upper.includes("TOO MANY REQUESTS") || /\b429\b/.test(upper);
+}
+
+async function generateShoppingWithRetry(
+  client: GoogleGenAI,
+  contents: string,
+  systemInstruction: string
+) {
+  try {
+    return await client.models.generateContent({
+      model: MODEL_NAME,
+      contents,
+      config: {
+        systemInstruction,
+        tools: [{ googleSearch: {} }],
+      },
+    });
+  } catch (firstErr) {
+    if (!isRateLimitError(firstErr)) {
+      throw firstErr;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    return await client.models.generateContent({
+      model: FALLBACK_MODEL_NAME,
+      contents,
+      config: {
+        systemInstruction,
+        tools: [{ googleSearch: {} }],
+      },
+    });
+  }
+}
+
 function mapGeminiError(error: unknown, context: string): { statusCode: number; detail: string } {
   const raw = error instanceof Error ? error.message : String(error || "");
   const upper = raw.toUpperCase();
@@ -55,7 +97,7 @@ function mapGeminiError(error: unknown, context: string): { statusCode: number; 
   if (upper.includes("API_KEY_INVALID") || upper.includes("API KEY NOT VALID")) {
     return {
       statusCode: 400,
-      detail: `${context}: 등록된 GEMINI_API_KEY가 유효하지 않습니다. Settings > Secrets 또는 Vercel Environment Variables에 Google AI Studio에서 발급받은 유효한 키(AIza...)가 따옴표·공백 없이 정확히 입력되었는지 확인해 주세요.`,
+      detail: `${context}: 등록된 GEMINI_API_KEY가 유효하지 않습니다. Settings > Secrets 또는 Vercel Environment Variables에 Google AI Studio에서 발급받은 유효한 키(AQ.... 또는 AIza...)가 따옴표·공백 없이 정확히 입력되었는지 확인해 주세요.`,
     };
   }
   if (upper.includes("PERMISSION_DENIED")) {
@@ -64,10 +106,10 @@ function mapGeminiError(error: unknown, context: string): { statusCode: number; 
       detail: `${context}: Gemini API 키 권한이 거부되었습니다(403). Settings > Secrets에서 API 키를 확인해 주세요.`,
     };
   }
-  if (upper.includes("RESOURCE_EXHAUSTED") || upper.includes("429")) {
+  if (isRateLimitError(error)) {
     return {
       statusCode: 429,
-      detail: `${context}: Gemini API 요청 한도를 초과했습니다(429). 잠시 후 다시 시도하거나 유료 등급 API 키를 확인해 주세요.`,
+      detail: `${context}: 무료 등급(Free Tier) API 키의 분당/일일 요청 한도 또는 실시간 웹 검색 한도를 초과했습니다(429). 약 1분 후 다시 시도하거나, Google AI Studio의 결제 설정에서 유료 등급(Pay-as-you-go)을 연결해 주세요.`,
     };
   }
   return { statusCode: 500, detail: `${context}: ${raw}` };
@@ -853,14 +895,11 @@ app.post("/api/shopping/compare", async (req, res) => {
       "Google Search로 최신 가격·배송·혜택을 조회하고 최대 5개 판매처 비교 JSON을 생성하세요."
     );
 
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
-      contents: promptParts.join("\n\n"),
-      config: {
-        systemInstruction,
-        tools: [{ googleSearch: {} }],
-      },
-    });
+    const response = await generateShoppingWithRetry(
+      ai,
+      promptParts.join("\n\n"),
+      systemInstruction
+    );
 
     const rawText = (response.text ?? "").trim();
     if (!rawText) {

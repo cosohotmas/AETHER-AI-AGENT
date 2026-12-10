@@ -14,11 +14,13 @@ from backend.schemas.models import (
 )
 from backend.services.genai_client import (
     GeminiServiceError,
+    generate_content_with_retry,
     get_genai_client,
     raise_friendly_gemini_error,
 )
 
 MODEL_NAME = "gemini-4-hydrogen"
+FALLBACK_MODEL_NAME = "gemini-3.5-flash-lite"
 
 
 def sanitize_external_url(raw_url: str | None) -> str:
@@ -160,8 +162,10 @@ def compare_product_prices(payload: PriceCompareRequest) -> PriceCompareResponse
     )
 
     try:
-        response = client.models.generate_content(
+        response = generate_content_with_retry(
+            client,
             model=MODEL_NAME,
+            fallback_model=FALLBACK_MODEL_NAME,
             contents="\n\n".join(prompt_parts),
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
